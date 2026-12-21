@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MHO Dashboard | LGU Agdangan Municipal ID System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="/assets/images/agdangan-eleave-logo.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body class="app-shell dashboard-page admin-page" data-page="mho">
+  <header class="site-header">
+    <a class="brand" href="/"><img src="/assets/images/agdangan-eleave-logo.png" alt="Agdangan official logo" class="brand-logo"><div class="brand-copy"><span class="eyebrow">MHO Account</span><h1>LGU Agdangan Municipal ID System</h1><p>Read-only records and health/medicine assistance distribution.</p></div></a>
+    <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
+    <nav class="utility-nav"><a href="/mho-dashboard" class="active">Dashboard</a><button type="button" id="sign-out-button">Sign Out</button></nav>
+  </header>
+  <main class="page-shell">
+    <section class="dashboard-header"><div class="dashboard-title"><p class="section-label">MHO (Read-Only Master Records)</p><h2 id="welcome-name">Welcome, MHO</h2><p id="welcome-meta">View residents, check medical/medicine eligibility, and mark MHO assistance distribution.</p></div><div class="dashboard-meta"><strong class="badge">MHO</strong></div></section>
+    <section class="stats-grid">
+      <article class="stat-card"><span class="stat-label">Total Residents</span><strong id="stat-total-residents">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Eligible for Service</span><strong id="stat-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Not Yet Eligible</span><strong id="stat-not-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Matches</span><strong id="report-count">0</strong></article>
+    </section>
+    <section class="dashboard-grid">
+      <article class="dashboard-card dashboard-card-wide"><p class="card-label">Service Filter</p><h3>Health / Medicine Eligibility</h3>
+        <form id="report-filter-form" class="auth-form"><div class="field-grid">
+          <div class="field"><label>Service</label><select name="service_type"><option>Free Medicines (Lingap sa Masa)</option><option>Turok sa Alaga (Anti-Rabies)</option><option>Medical Assistance</option></select></div>
+          <div class="field"><label>Barangay</label><input name="barangay" placeholder="All"></div>
+          <div class="field"><label>Sex</label><select name="sex"><option value="">All</option><option>Male</option><option>Female</option></select></div>
+          <div class="field"><label>Verification Status</label><select name="verification_status"><option value="">All</option><option>Verified</option><option>Pending Verification</option></select></div>
+        </div><div class="form-actions"><button type="submit" class="button button-primary">Filter List</button></div></form>
+        <p class="muted" style="margin-top:10px">Rule: Free Medicines (Lingap sa Masa) is once every 3 months and not eligible if resident already received AICS Medical assistance for the same medicine.</p>
+      </article>
+      <article class="dashboard-card dashboard-card-wide"><p class="card-label">Qualified / Eligible Residents</p><h3>Resident List (Read-Only)</h3><div id="dept-residents-table"><p class="empty-state">No records loaded.</p></div></article>
+    </section>
+  </main>
+  <div class="admin-request-modal hidden" id="mark-modal"><div class="admin-request-modal-backdrop" onclick="closeMarkModal()"></div><section class="admin-request-modal-dialog" role="dialog" aria-modal="true"><header class="admin-request-modal-header"><div><p class="card-label">MHO Service</p><h3 id="mark-modal-title">Mark Assistance Distribution</h3></div><button type="button" class="button button-muted" onclick="closeMarkModal()">Close</button></header><div class="admin-request-modal-content"><form class="auth-form"><input type="hidden" id="mark-resident-id"><div class="field-grid"><div class="field"><label>Service</label><select name="service_type"><option>Free Medicines (Lingap sa Masa)</option><option>Turok sa Alaga (Anti-Rabies)</option></select></div><div class="field"><label>Status</label><select name="status"><option value="received">Received</option><option value="not_yet_received">Not Yet Received</option></select></div><div class="field"><label>Date Received</label><input type="date" name="service_date"></div><div class="field"><label>Medicine / Animal / Remarks</label><input name="remarks" placeholder="Specify medicine name or animal"></div></div><div class="form-actions"><button type="button" class="button button-primary" onclick="alert('Preview mode: connect Supabase to save. This will create a service transaction + audit log.');closeMarkModal();">Save Status</button></div></form></div></section></div>
+  <script src="/assets/vendor/supabase-js-2.js"></script><script src="/assets/js/supabase-config.js"></script><script src="/assets/js/app.js"></script>
+</body>
+</html>

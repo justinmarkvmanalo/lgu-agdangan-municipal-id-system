@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Settings | LGU Agdangan Municipal ID System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="/assets/images/agdangan-eleave-logo.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body class="app-shell dashboard-page admin-page" data-page="settings">
+  <header class="site-header">
+    <a class="brand" href="/"><img src="/assets/images/agdangan-eleave-logo.png" alt="Agdangan official logo" class="brand-logo"><div class="brand-copy"><span class="eyebrow">Mayor's Office</span><h1>LGU Agdangan Municipal ID System</h1><p>Service intervals, rules, and system settings.</p></div></a>
+    <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
+    <nav class="utility-nav"><a href="/mayor-dashboard">Dashboard</a><a href="/admin-settings" class="active">Admin Settings</a><button type="button" id="sign-out-button">Sign Out</button></nav>
+  </header>
+  <main class="page-shell">
+    <section class="dashboard-header">
+      <div class="dashboard-title"><p class="section-label">Admin Settings</p><h2 id="welcome-name">Service Eligibility Rules</h2><p id="welcome-meta">Configure prescribed intervals without code changes. All changes must be recorded in audit trail.</p></div>
+      <div class="dashboard-meta"><strong class="badge admin-badge">Mayor Only</strong></div>
+    </section>
+    <div class="status-banner" id="settings-status" style="display:none"></div>
+    <section class="dashboard-grid">
+      <article class="dashboard-card dashboard-card-wide">
+        <p class="card-label">Prescribed Service Intervals (Configurable)</p>
+        <h3>Eligibility Rules</h3>
+        <div id="settings-table"><p class="empty-state">Loading settings...</p></div>
+        <p class="muted" style="margin-top:12px">Includes: AICS Medical/Burial/Transportation/Food/Educational once every 3 months per type; Free Medicines (Lingap sa Masa) once every 3 months and blocked when same medicine already received via AICS Medical; LGU Burial once per deceased relative; Turok sa Alaga once every 12 months per animal; Seeds/Fertilizer once per season; Relief Goods once per disaster.</p>
+      </article>
+      <article class="dashboard-card dashboard-card-wide">
+        <p class="card-label">Audit / Control</p>
+        <h3>System Controls (to be wired to Supabase)</h3>
+        <div class="overview-grid">
+          <div class="mini-card"><strong>Authorized Override</strong><span>Allow exception with mandatory remarks/justification; recorded in audit trail.</span></div>
+          <div class="mini-card"><strong>Audit Trail</strong><span>Logs user, date, action, before/after values, and reason for overrides/edits/distribution updates.</span></div>
+          <div class="mini-card"><strong>Ownership &amp; Turnover</strong><span>Schema/RPCs/docs in repo; LGU-owned DB/credentials/export supported by design (contractual terms confirmed by LGU).</span></div>
+        </div>
+      </article>
+    </section>
+  </main>
+  <script src="/assets/vendor/supabase-js-2.js"></script><script src="/assets/js/supabase-config.js"></script><script src="/assets/js/app.js"></script>
+</body>
+</html>

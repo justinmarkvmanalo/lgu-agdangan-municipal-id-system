@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LGU Agdangan Municipal ID System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="/assets/images/agdangan-eleave-logo.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body class="landing-page" data-page="landing">
+  <header class="site-header">
+    <a class="brand" href="/">
+      <img src="/assets/images/agdangan-eleave-logo.png" alt="Agdangan official logo" class="brand-logo">
+      <div class="brand-copy">
+        <span class="eyebrow">Republic of the Philippines</span>
+        <h1>LGU Agdangan Municipal ID System</h1>
+        <p>Centralized resident registry and service eligibility monitoring.</p>
+      </div>
+    </a>
+    <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="#home" class="active">Home</a>
+      <a href="#service">Service</a>
+      <a href="/login">Login</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-shell">
+        <section class="hero-copy">
+          <p class="hero-kicker">Municipality of Agdangan, Quezon</p>
+          <h2>Municipal ID &amp; Beneficiary Services Portal</h2>
+          <p class="hero-text">One consolidated database for resident registration, Municipal ID issuance, and automated service eligibility monitoring across LGU departments.</p>
+          <div class="hero-meta">
+            <div><span class="card-label">System</span><strong>Municipal ID Registration</strong></div>
+            <div><span class="card-label">Access</span><strong>Mayor's Office &amp; LGU Departments</strong></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="trust-strip">
+      <p><strong>One Encoding Account:</strong> Mayor's Office</p>
+      <p><strong>Consolidated:</strong> Shared resident &amp; service records</p>
+      <p><strong>Automated:</strong> Eligibility &amp; service history tracking</p>
+    </section>
+
+    <section class="overview-section" id="service">
+      <div class="overview-copy">
+        <p class="section-label">Overview</p>
+        <h3>A centralized system for registration and assistance monitoring.</h3>
+        <p>Register residents, issue Municipal IDs, and let departments identify who is eligible, not yet eligible, and previously assisted—based on real service records.</p>
+      </div>
+      <div class="overview-grid">
+        <article class="overview-card"><span>01</span><h4>Mayor's Office Encoding</h4><p>Single authorized account for encoding resident information and recording services received.</p></article>
+        <article class="overview-card"><span>02</span><h4>Department Read-Only Access</h4><p>Departments view records, filter qualified residents, and mark their own assistance distribution status.</p></article>
+        <article class="overview-card"><span>03</span><h4>Automated Eligibility</h4><p>System computes last received date, times received, and next eligible date per service rule.</p></article>
+      </div>
+    </section>
+
+    <section class="closing-section">
+      <p class="section-label">Official Portal</p>
+      <h3>Transparent, traceable, and accountable resident services.</h3>
+      <p>Built for the Municipality of Agdangan to support Municipal ID registration and integrated beneficiary monitoring.</p>
+    </section>
+  </main>
+
+  <script src="/assets/vendor/supabase-js-2.js"></script>
+  <script src="/assets/js/supabase-config.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

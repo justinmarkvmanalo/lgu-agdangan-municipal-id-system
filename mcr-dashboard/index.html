@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCR Dashboard | LGU Agdangan Municipal ID System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="/assets/images/agdangan-eleave-logo.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body class="app-shell dashboard-page admin-page" data-page="mcr">
+  <header class="site-header">
+    <a class="brand" href="/">
+      <img src="/assets/images/agdangan-eleave-logo.png" alt="Agdangan official logo" class="brand-logo">
+      <div class="brand-copy">
+        <span class="eyebrow">MCR Account</span>
+        <h1>LGU Agdangan Municipal ID System</h1>
+        <p>Read-only resident records, reports, and filters.</p>
+      </div>
+    </a>
+    <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
+    <nav class="utility-nav" aria-label="MCR navigation">
+      <a href="/mcr-dashboard" class="active">Dashboard &amp; Reports</a>
+      <button type="button" id="sign-out-button">Sign Out</button>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="dashboard-header">
+      <div class="dashboard-title">
+        <p class="section-label">MCR (Read-Only)</p>
+        <h2 id="welcome-name">Welcome, MCR</h2>
+        <p id="welcome-meta">View resident records and generate required reports. No encoding/editing of master records.</p>
+      </div>
+      <div class="dashboard-meta"><strong class="badge">MCR Read-Only</strong></div>
+    </section>
+
+    <section class="stats-grid">
+      <article class="stat-card"><span class="stat-label">Total Residents</span><strong id="stat-total-residents">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Eligible (sample)</span><strong id="stat-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Not Yet Eligible</span><strong id="stat-not-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Report Results</span><strong id="report-count">0</strong></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="dashboard-card dashboard-card-wide">
+        <p class="card-label">Reports &amp; Filters (MCR)</p>
+        <h3>Generate Resident Reports</h3>
+        <p class="muted" style="margin-bottom:12px">Reports: Residents by Barangay and Sex; Age Group and Sex; Civil Status; Place of Birth; Household Members by Relationship; Length of Residency; PhilSys National ID Presented/Recorded; With/Without Government ID Presented; Verification Status; Barangay and Municipal ID Registration Status.</p>
+        <form id="report-filter-form" class="auth-form">
+          <div class="field-grid">
+            <div class="field"><label>Report</label>
+              <select name="report_type">
+                <option>Residents by Barangay and Sex</option>
+                <option>Residents by Age Group and Sex</option>
+                <option>Residents by Civil Status</option>
+                <option>Residents by Place of Birth</option>
+                <option>Household Members by Relationship to Applicant</option>
+                <option>Residents by Length of Residency</option>
+                <option>Residents by PhilSys National ID Presented/Recorded</option>
+                <option>Residents With and Without Government ID Presented</option>
+                <option>Applicants by Verification Status</option>
+                <option>Applicants by Barangay and Municipal ID Registration Status</option>
+              </select>
+            </div>
+            <div class="field"><label>Barangay</label><input name="barangay" placeholder="All barangays"></div>
+            <div class="field"><label>Sex</label><select name="sex"><option value="">All</option><option>Male</option><option>Female</option><option>LGBTQIA+</option></select></div>
+            <div class="field"><label>Age Group</label><select name="age_group"><option value="">All</option><option>0-17</option><option>18-30</option><option>31-59</option><option>60+</option></select></div>
+            <div class="field"><label>Civil Status</label><select name="civil_status"><option value="">All</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option><option>Live-in/Cohabiting</option></select></div>
+            <div class="field"><label>Verification Status</label><select name="verification_status"><option value="">All</option><option>Verified</option><option>Pending Verification</option><option>For Correction</option><option>For Further Validation</option><option>Rejected</option></select></div>
+            <div class="field"><label>Date From</label><input type="date" name="date_from"></div>
+            <div class="field"><label>Date To</label><input type="date" name="date_to"></div>
+          </div>
+          <div class="form-actions"><button type="submit" class="button button-primary">Apply Filter</button><button type="button" class="button button-muted" onclick="window.print()">Print / Save PDF</button></div>
+        </form>
+      </article>
+
+      <article class="dashboard-card dashboard-card-wide">
+        <p class="card-label">Resident Records</p>
+        <h3>Residents (Read-Only)</h3>
+        <div id="dept-residents-table"><p class="empty-state">No resident records loaded yet.</p></div>
+      </article>
+    </section>
+  </main>
+
+  <script src="/assets/vendor/supabase-js-2.js"></script>
+  <script src="/assets/js/supabase-config.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>

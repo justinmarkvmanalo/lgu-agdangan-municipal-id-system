@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | LGU Agdangan Municipal ID System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="/assets/images/agdangan-eleave-logo.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body class="app-shell auth-page" data-page="login">
+  <header class="site-header">
+    <a class="brand" href="/">
+      <img src="/assets/images/agdangan-eleave-logo.png" alt="Agdangan official logo" class="brand-logo">
+      <div class="brand-copy">
+        <span class="eyebrow">Republic of the Philippines</span>
+        <h1>LGU Agdangan Municipal ID System</h1>
+        <p>Account access for Mayor's Office and LGU departments.</p>
+      </div>
+    </a>
+    <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
+    <nav class="utility-nav" aria-label="Utility navigation">
+      <a href="/">Home</a>
+      <a href="/#service">Service</a>
+    </nav>
+  </header>
+
+  <main class="app-layout">
+    <section class="auth-copy">
+      <div class="auth-copy-inner">
+        <p class="section-label">Municipal ID System</p>
+        <h2>Resident Registry &amp; Service Monitoring</h2>
+        <p>Sign in with your authorized LGU account.</p>
+      </div>
+      <div class="auth-grid">
+        <div class="mini-card"><strong>Mayor's Office</strong><span>Full access: encode residents, manage records, settings, and overrides.</span></div>
+        <div class="mini-card"><strong>MCR / Departments</strong><span>Read-only resident records, eligibility lists, and service distribution marking.</span></div>
+      </div>
+      <div class="status-banner" id="config-status" style="display:none"></div>
+    </section>
+
+    <section class="auth-card">
+      <div class="auth-icon" aria-hidden="true"><img src="/assets/images/agdangan-seal.webp" alt=""></div>
+      <div class="role-switch" aria-label="Select login role">
+        <button type="button" class="active" data-role-switch="mayor">Mayor</button>
+        <button type="button" data-role-switch="mcr">MCR</button>
+        <button type="button" data-role-switch="mswdo">MSWDO</button>
+        <button type="button" data-role-switch="mho">MHO</button>
+        <button type="button" data-role-switch="agriculture">Agri</button>
+        <button type="button" data-role-switch="mdrrmo">MDRRMO</button>
+      </div>
+      <form class="auth-form" id="login-form">
+        <h3 id="auth-title">Mayor's Office Sign In</h3>
+        <p class="muted" id="auth-subtitle">Use your Mayor's Office account to continue.</p>
+        <div class="field-grid">
+          <div class="field field-full"><label for="email">Email</label><input id="email" name="email" type="email" placeholder="office@agdangan.gov.ph" required></div>
+          <div class="field field-full"><label for="password">Password</label><input id="password" name="password" type="password" placeholder="Enter your password" required></div>
+        </div>
+        <input id="selected-role" name="selectedRole" type="hidden" value="mayor">
+        <div class="form-actions"><button type="submit" class="button button-primary">Sign In</button></div>
+      </form>
+    </section>
+  </main>
+
+  <script src="/assets/vendor/supabase-js-2.js"></script>
+  <script src="/assets/js/supabase-config.js"></script>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>
