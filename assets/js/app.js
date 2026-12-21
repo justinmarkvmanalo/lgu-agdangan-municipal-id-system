@@ -29,6 +29,7 @@
   function showStatus(id, msg, type = "info") {
     const el = document.getElementById(id); if (!el) return;
     el.textContent = msg; el.className = `status-banner ${type}`; el.style.display = msg ? "block" : "none";
+    if (msg) { el.scrollIntoView?.({behavior:'smooth', block:'center'}); }
   }
   async function rpc(name, args) {
     if (!db) throw new Error("Supabase is not connected. Set URL and anon key in assets/js/supabase-config.js.");
@@ -174,7 +175,7 @@
     }
     document.getElementById('wizard-prev')?.addEventListener('click', () => showStep(currentStep - 1));
     document.getElementById('wizard-next')?.addEventListener('click', () => { if (validateStep(currentStep)) showStep(currentStep + 1); });
-    document.getElementById('open-resident-form')?.addEventListener('click', () => { showStep(1); showStatus('resident-form-status','', 'info'); });
+    document.getElementById('open-resident-form')?.addEventListener('click', () => { showStep(1); showStatus('resident-form-status','', 'info'); syncHouseholdRows(); applyRules(); });
     // expose reset for successful save
     form._resetWizard = () => showStep(1);
     showStep(1);
@@ -194,6 +195,26 @@
     const setVal = (name,v) => { const el=q(name); if (el && String(el.value)!==String(v)) el.value = v; };
     const clearNames = (names) => names.forEach(n => form.querySelectorAll(`[name="${n}"]`).forEach(el => { if(el.type==="checkbox"||el.type==="radio") el.checked=false; else el.value=""; }));
     const show = (id, on) => { const el=document.getElementById(id); if(el) el.style.display = on?"":"none"; };
+
+    function syncHouseholdRows() {
+      const n = parseInt(get('household_no') || '1', 10);
+      const needed = Math.max(0, (isNaN(n)?1:n) - 1); // excluding applicant
+      const wrap = document.getElementById('household-members'); if(!wrap) return;
+      let rows = Array.from(wrap.querySelectorAll('[data-household-row]'));
+      while (rows.length < needed) { window.addHouseholdRow(); rows = Array.from(wrap.querySelectorAll('[data-household-row]')); }
+      while (rows.length > needed && rows.length > 1) { rows.pop().remove(); rows = Array.from(wrap.querySelectorAll('[data-household-row]')); }
+      const note = document.getElementById('household-count-note'); if (note) note.textContent = `Household member rows below: ${rows.length} (total household count including applicant = ${rows.length + 1}).`;
+      const noEl = q('household_no'); if (noEl) noEl.value = String(rows.length + 1);
+    }
+    function addPwdRow() {
+      const wrap = document.getElementById('pwd-members-list'); if(!wrap) return;
+      const div=document.createElement('div'); div.className='field-grid'; div.setAttribute('data-pwd-row',''); div.style.marginTop='8px';
+      div.innerHTML = `<div class="field"><label>Name of PWD Household Member</label><input name="pwd_member_name_entry" type="text"></div>
+        <div class="field"><label>PWD ID Number (if registered)</label><input name="pwd_id_no_entry" type="text"></div>
+        <div class="field"><label>PWD Registration Status</label><select name="pwd_registration_entry"><option value="">Select</option><option>Registered PWD</option><option>Not Yet Registered</option></select></div>`;
+      wrap.appendChild(div);
+    }
+    document.getElementById('add-pwd-row')?.addEventListener('click', addPwdRow);
 
     function applyRules() {
       const sex=get("sex"), dob=get("date_of_birth"), age=ageFromDob(dob);
@@ -251,6 +272,23 @@
       show("gov-id-number-wrap", !!get("gov_id_type") && get("gov_id_type")!=="None");
       if(!get("gov_id_type") || get("gov_id_type")==="None") clearNames(["gov_id_number"]);
 
+      // religion other
+      const rel=get('religion'); const relOther=document.getElementById('religion-other');
+      if(relOther){ relOther.style.display = rel==='Other' ? '' : 'none'; if(rel!=='Other') relOther.value=''; }
+      // proof other
+      const por=get('proof_of_residency'); const porOther=document.getElementById('proof-of-residency-other');
+      if(porOther){ porOther.style.display = por==='Other' ? '' : 'none'; if(por!=='Other') porOther.value=''; }
+      // occupation other
+      const occ=get('occupation'); const occOther=document.getElementById('occupation-other');
+      if(occOther){ occOther.style.display = occ==='Other' ? '' : 'none'; if(occ!=='Other') occOther.value=''; }
+      // philhealth
+      const hasPhil=get('has_philhealth');
+      show('philhealth-no-wrap', hasPhil==='Yes'); show('philhealth-category-wrap', hasPhil==='Yes');
+      if(hasPhil!=='Yes') clearNames(['philhealth_no','philhealth_category']);
+      // BMI auto
+      const h=parseFloat(get('height_cm')); const w=parseFloat(get('weight_kg'));
+      if(h>0 && w>0){ const bmi = w / Math.pow(h/100,2); setVal('bmi', bmi.toFixed(2)); }
+
       // auto-check sector hints
       const sector=q("sector_membership");
       // (no forced override; just leave as user choice)
@@ -260,8 +298,8 @@
       const parts = [get('street'), get('barangay'), get('municipality')||'Agdangan', get('province')||'Quezon'].map(v=> (v||'').trim()).filter(Boolean);
       if(parts.length) setVal('current_address', parts.join(', '));
     }
-    form.addEventListener("input", (e)=>{ if(["date_of_birth","date_started_residing","pregnancy_age"].includes(e.target.name)||e.target.classList.contains("hh-dob")) applyRules(); if(["street","barangay","municipality","province"].includes(e.target.name)) composeAddress(); });
-    form.addEventListener("change", applyRules);
+    form.addEventListener("input", (e)=>{ if(["date_of_birth","date_started_residing","pregnancy_age","height_cm","weight_kg"].includes(e.target.name)||e.target.classList.contains("hh-dob")) applyRules(); if(["street","barangay","municipality","province"].includes(e.target.name)) composeAddress(); if(e.target.name==='household_no') syncHouseholdRows(); });
+    form.addEventListener("change", (e)=>{ applyRules(); if(["street","barangay","municipality","province"].includes(e.target.name)) composeAddress(); });
     // household DOB -> age
     form.addEventListener("change", (e)=>{
       if(e.target.classList.contains("hh-dob")){
@@ -281,6 +319,13 @@
         if (!payload.first_name || !payload.last_name) throw new Error("First name and last name are required.");
         if (!payload.sex) throw new Error("Sex is required.");
         if (!payload.date_of_birth) throw new Error("Date of Birth is required.");
+        // auto IDs
+        const yr = new Date().getFullYear();
+        const rand = Math.random().toString(36).slice(2,8).toUpperCase();
+        const seq = Date.now().toString().slice(-6);
+        if (!payload.municipal_id_no) payload.municipal_id_no = `AGD-${yr}-${seq}`;
+        if (!payload.registration_reference_no) payload.registration_reference_no = `MUNREG-${yr}-${rand}${seq.slice(-2)}`;
+        if (!payload.registration_date) payload.registration_date = new Date().toISOString().slice(0,10);
         // 21-A validation: if marked Yes, date required
         const svcPairs = [["svc_aics_medical","AICS - Medical"],["svc_aics_burial","AICS - Burial"],["svc_aics_transport","AICS - Transportation"],["svc_aics_food","AICS - Food"],["svc_aics_educ","AICS - Educational"],["svc_medicine","Libreng Gamot (Lingap sa Masa)"],["svc_lgu_burial","LGU Burial Assistance"],["svc_antirabies","Turok sa Alaga"],["svc_seeds","Seeds/Fertilizer"],["svc_relief","Relief Goods"]];
         for (const [prefix,label] of svcPairs) {
@@ -290,9 +335,12 @@
         }
         if (!db) throw new Error("Supabase is not connected. Set Supabase URL/anon key in assets/js/supabase-config.js.");
         const residentId = await rpc("upsert_resident_record", { p_payload: payload });
-        let declWarning = "";
-        try { await saveServiceDeclarations(residentId, form); } catch (de) { console.error("Declaration save error:", de); declWarning = " Resident saved, but service declarations (21-A) were not fully saved: " + (de.message||de); }
-        showStatus("resident-form-status", "Resident record saved successfully." + declWarning, declWarning ? "warning" : "success");
+        let warn = "";
+        try { await saveServiceDeclarations(residentId, form); } catch (de) { console.error("Declaration save error:", de); warn += " 21-A declarations not fully saved: " + (de.message||de); }
+        // optional file uploads (needs Supabase Storage bucket: resident-documents)
+        try { warn += await uploadResidentDocuments(residentId, form); } catch (ue) { console.error("Upload error:", ue); warn += " File upload skipped: " + (ue.message||ue); }
+        const idMsg = ` Municipal ID: ${payload.municipal_id_no} | Ref: ${payload.registration_reference_no}.`;
+        showStatus("resident-form-status", "Resident record saved successfully." + idMsg + warn, warn ? "warning" : "success");
         form.reset();
         // reset household rows
         const wrap=document.getElementById("household-members");
@@ -304,9 +352,31 @@
         await loadMayorResidents(getSession());
       } catch (err) {
         console.error("Save resident error:", err);
-        showStatus("resident-form-status", err.message || "Save failed. Check Supabase setup/RLS.", "danger");
+        const msg = (err && (err.message || err.error_description || err.details)) ? (err.message || err.error_description || err.details) : "Save failed.";
+        const hint = (err && err.hint) ? ` (${err.hint})` : "";
+        showStatus("resident-form-status", `Save failed: ${msg}${hint}. Check Supabase URL/key, SQL setup, and that this account has a Mayor profile row.`, "danger");
       } finally { if (btn) btn.disabled = false; }
     });
+  }
+
+  async function uploadResidentDocuments(residentId, form) {
+    if (!db) return "";
+    const bucket = "resident-documents";
+    const fd = new FormData(form);
+    const files = [
+      ["proof_of_residency_file", "proof-of-residency"],
+      ["government_id_file", "government-id"]
+    ];
+    let warn = "";
+    for (const [field, label] of files) {
+      const file = fd.get(field);
+      if (!(file instanceof File) || !file.name || file.size === 0) continue;
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
+      const path = `${residentId}/${label}-${Date.now()}.${ext}`;
+      const { error } = await db.storage.from(bucket).upload(path, file, { upsert: true });
+      if (error) warn += ` ${label} upload failed: ${error.message}.`;
+    }
+    return warn;
   }
 
   async function saveServiceDeclarations(residentId, form) {
@@ -322,12 +392,14 @@
     for (const [prefix, code] of items) {
       const received = (fd.get(prefix + "_received") || "").toString() === "Yes";
       const date = (fd.get(prefix + "_date") || "").toString() || null;
-      const source = (fd.get(prefix + "_source") || "").toString().trim() || null;
-      if (received || date || source) rows.push({ resident_id: residentId, service_code: code, received: received || !!date, date_last_received: date, office_source: source, details: null });
+      const source = (fd.get(prefix + "_source") || "").toString().trim() || "";
+      const detail = (fd.get(prefix + "_source_detail") || "").toString().trim() || "";
+      const officeSource = [source, detail].filter(Boolean).join(" - ") || null;
+      if (received || date || officeSource) rows.push({ resident_id: residentId, service_code: code, received: received || !!date, date_last_received: date, office_source: officeSource, details: null });
     }
     if (rows.length) {
       const { error } = await db.from("service_declarations").insert(rows);
-      if (error) console.warn("Service declarations save warning:", error.message);
+      if (error) throw error;
     }
   }
 
@@ -337,10 +409,17 @@
     const getAll = (k) => fd.getAll(k).map(v => v.toString().trim()).filter(Boolean);
     const clean = (arr) => arr.filter(v => v.toLowerCase() !== "none");
     const age = get("age");
+    const religion = get("religion") === "Other" ? (get("religion_other") || "Other") : get("religion");
+    const proof = get("proof_of_residency") === "Other" ? (get("proof_of_residency_other") || "Other") : get("proof_of_residency");
+    const occupation = get("occupation") === "Other" ? (get("occupation_other") || "Other") : get("occupation");
+    const pwdNames = getAll("pwd_member_name_entry");
+    const pwdIds = getAll("pwd_id_no_entry");
+    const pwdRegs = getAll("pwd_registration_entry");
+    const pwdMembers = pwdNames.map((n,i)=>({name:n,id:(pwdIds[i]||""),registration:(pwdRegs[i]||"")})).filter(x=>x.name||x.id);
     return {
       last_name:get("last_name"), first_name:get("first_name"), middle_name:get("middle_name"), suffix:get("suffix")==="None"?"":get("suffix"),
       sex:get("sex"), date_of_birth:get("date_of_birth")||null, age: age?Number(age):null,
-      place_of_birth:get("place_of_birth"), citizenship:get("citizenship")||"Filipino", religion:get("religion"),
+      place_of_birth:get("place_of_birth"), citizenship:get("citizenship")||"Filipino", religion,
       civil_status:get("civil_status"), household_no:get("household_no")?Number(get("household_no")):null,
       household_members: collectHouseholdMembers(),
       sector_membership:get("sector_membership"), organization_name:get("organization_name"), organization_type:get("organization_type"),
@@ -348,18 +427,18 @@
       years_residing:get("years_residing")?Number(get("years_residing")):null, months_residing:get("months_residing")?Number(get("months_residing")):null,
       date_started_residing:get("date_started_residing")||null, previous_address:get("previous_address"),
       residency_status:get("residency_status"), housing_ownership:get("housing_ownership"), residency_classification:get("residency_classification"),
-      proof_of_residency:get("proof_of_residency"), registered_voter:get("registered_voter"), voter_precinct:get("voter_precinct"),
+      proof_of_residency: proof, registered_voter:get("registered_voter"),
       contact_no:get("contact_no"), email:get("resident_email"),
-      philhealth_no:get("philhealth_no"), philhealth_category:get("philhealth_category"),
-      pwd:get("pwd"), pwd_id_no:get("pwd_id_no"), pwd_member_name:get("pwd_member_name"), pwd_registration:get("pwd_registration"),
-      disability_types: clean(getAll("disability_types")),
+      philhealth_no:get("has_philhealth")==="Yes" ? get("philhealth_no") : "", philhealth_category:get("has_philhealth")==="Yes" ? get("philhealth_category") : "",
+      pwd:get("pwd"), pwd_id_no: pwdMembers.map(x=>x.id).filter(Boolean).join("; "), pwd_member_name: pwdMembers.map(x=>x.name).filter(Boolean).join("; "),
+      pwd_registration: pwdMembers.map(x=>x.registration).filter(Boolean).join("; "), disability_types: clean(getAll("disability_types")),
       senior_citizen:get("senior_citizen"), senior_id_no:get("senior_id_no"), senior_pension_source: clean(getAll("senior_pension_source")),
       solo_parent:get("solo_parent"), solo_parent_registered:get("solo_parent_registered"), solo_parent_id_no:get("solo_parent_id_no"),
       assistance_programs: clean(getAll("assistance_programs")),
       educational_attainment:get("educational_attainment"), enrolled:get("enrolled"), grade_year_level:get("grade_year_level"),
       school_name:get("school_name"), school_location:get("school_location"), school_type:get("school_type"),
       employment_status: get("employment_status")==="Retired" ? ("Retired - " + (get("retired_from")||"Unspecified")) : get("employment_status"),
-      occupation:get("occupation"), workplace:get("workplace"), monthly_income:get("monthly_income"), financial_support_source: clean(getAll("financial_support_source")),
+      occupation, workplace:get("workplace"), monthly_income:get("monthly_income"), financial_support_source: clean(getAll("financial_support_source")),
       blood_type:get("blood_type"), functional_difficulty: get("functional_difficulty_has")==="Yes" ? clean(getAll("functional_difficulty")).join("; ") : (get("functional_difficulty_has")||""),
       pregnancy_status:get("pregnancy_status"), pregnancy_age:get("pregnancy_age")?Number(get("pregnancy_age")):null, pregnancy_category:get("pregnancy_category"),
       lactating_status:get("lactating_status"), lmp:get("lmp")||null, edc:get("edc")||null, prenatal_checkups:get("prenatal_checkups"),
@@ -370,10 +449,8 @@
       wall_material:get("wall_material"), roof_material:get("roof_material"), floor_material:get("floor_material"),
       cooking_fuel:get("cooking_fuel"), water_source:get("water_source"),
       gov_id_type:get("gov_id_type"), gov_id_number:get("gov_id_number"),
-      verification_status:get("verification_status")||"Pending Verification", registration_status:get("registration_status")||"Pending Verification",
-      municipal_id_no:get("municipal_id_no"), registration_reference_no:get("registration_reference_no"),
-      registration_date:get("registration_date")||null, verified_by_name:get("verified_by_name"), verified_by_position:get("verified_by_position"),
-      verification_date:get("verification_date")||null, remarks:get("remarks")
+      verification_status:"Pending Verification", registration_status:get("registration_status")||"Pending Verification",
+      registration_date:get("registration_date")||null, remarks:get("remarks")
     };
   }
 
@@ -391,7 +468,11 @@
     const div = document.createElement("div"); div.className = "field-grid"; div.setAttribute("data-household-row",""); div.style.marginTop="8px";
     div.innerHTML = `
       <div class="field"><label>Full Name</label><input name="hh_name" type="text"></div>
-      <div class="field"><label>Relationship to Applicant</label><input name="hh_relation" type="text"></div>
+      <div class="field"><label>Relationship to Applicant</label>
+        <select name="hh_relation">
+          <option value="">Select</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandfather</option><option>Grandmother</option><option>Grandson</option><option>Granddaughter</option><option>Uncle</option><option>Aunt</option><option>Nephew</option><option>Niece</option><option>Cousin</option><option>Guardian</option><option>Other Relative</option><option>Non-Relative</option>
+        </select>
+      </div>
       <div class="field"><label>Date of Birth</label><input name="hh_dob" type="date" class="hh-dob"></div>
       <div class="field"><label>Age</label><input name="hh_age" type="number" min="0" class="hh-age" readonly></div>
       <div class="field"><label>Sex</label><select name="hh_sex"><option value="">Select</option><option>Male</option><option>Female</option></select></div>`;
