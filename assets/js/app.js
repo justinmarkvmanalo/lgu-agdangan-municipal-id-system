@@ -100,14 +100,23 @@
   function renderResidentTable(targetId, rows, options = {}) {
     const el = document.getElementById(targetId); if (!el) return;
     const canMark = options.canMark;
+    const canEdit = options.canEdit; // Mayor
+    const canVerify = options.canVerify; // MCR/Mayor
+    const canReg = options.canReg; // Mayor
     if (!rows.length) { el.innerHTML = '<p class="empty-state">No resident records found.</p>'; return; }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Barangay</th><th>Sex / Age</th><th>Verification</th><th>Last Service Received</th><th>Eligibility</th>${canMark ? "<th>Action</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr>
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Barangay</th><th>Sex / Age</th><th>Verification</th><th>Registration</th><th>Last Service Received</th><th>Eligibility</th>${(canMark||canEdit||canVerify||canReg) ? "<th>Action</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr>
       <td><strong>${escapeHtml(r.name)}</strong><div class="muted">${escapeHtml(r.civil_status||"")}</div></td>
       <td>${escapeHtml(r.barangay||"-")}</td><td>${escapeHtml(r.sex||"-")} / ${escapeHtml(String(r.age??"-"))}</td>
       <td><span class="badge ${r.verification === "Verified" ? "approved" : "pending"}">${escapeHtml(r.verification||"-")}</span></td>
+      <td><span class="badge ${r.registration === "Released" || r.registration==="Approved" ? "approved" : "pending"}">${escapeHtml(r.registration||"-")}</span></td>
       <td>${escapeHtml(r.last_service || "-")}</td>
       <td><span class="badge ${r.eligible === "Eligible" ? "approved" : "rejected"}">${escapeHtml(r.eligible||"Check")}</span></td>
-      ${canMark ? `<td><button type="button" class="button button-muted" data-mark-service="${r.id}">Mark Assistance</button></td>` : ""}
+      ${(canMark||canEdit||canVerify||canReg) ? `<td style="white-space:nowrap">
+        ${canEdit ? `<button type="button" class="button button-muted" data-edit-resident="${r.id}">Edit</button>` : ""}
+        ${canVerify ? `<button type="button" class="button button-muted" data-verify-resident="${r.id}">Verify</button>` : ""}
+        ${canReg ? `<button type="button" class="button button-muted" data-reg-resident="${r.id}">Status</button>` : ""}
+        ${canMark ? `<button type="button" class="button button-muted" data-mark-service="${r.id}">Mark Assistance</button>` : ""}
+      </td>` : ""}
     </tr>`).join("")}</tbody></table>`;
   }
   function normalizeResidents(data) {
@@ -141,7 +150,7 @@
     setText("stat-verified", String(rows.filter(r => r.verification === "Verified").length));
     setText("stat-pending", String(rows.filter(r => r.verification !== "Verified").length));
     setText("stat-released", String(rows.filter(r => r.registration === "Released").length));
-    renderResidentTable("mayor-residents-table", rows);
+    renderResidentTable("mayor-residents-table", rows, { canEdit: true, canReg: true });
   }
 
   function bindResidentForm() {
@@ -335,6 +344,8 @@
         }
         if (!db) throw new Error("Supabase is not connected. Set Supabase URL/anon key in assets/js/supabase-config.js.");
         const residentId = await rpc("upsert_resident_record", { p_payload: payload });
+        // keep id for future edits in this session
+        const idField = form.querySelector('#resident_id'); if (idField) idField.value = residentId;
         let warn = "";
         try { await saveServiceDeclarations(residentId, form); } catch (de) { console.error("Declaration save error:", de); warn += " 21-A declarations not fully saved: " + (de.message||de); }
         // optional file uploads (needs Supabase Storage bucket: resident-documents)
@@ -353,8 +364,9 @@
       } catch (err) {
         console.error("Save resident error:", err);
         const msg = (err && (err.message || err.error_description || err.details)) ? (err.message || err.error_description || err.details) : "Save failed.";
-        const hint = (err && err.hint) ? ` (${err.hint})` : "";
-        showStatus("resident-form-status", `Save failed: ${msg}${hint}. Check Supabase URL/key, SQL setup, and that this account has a Mayor profile row.`, "danger");
+      const hint = (err && err.hint) ? ` (${err.hint})` : "";
+      const code = (err && err.code) ? ` [${err.code}]` : "";
+      showStatus("resident-form-status", `Save failed${code}: ${msg}${hint}. Check Supabase URL/key, SQL 001-005 setup, and that this account has a Mayor profile row.`, "danger");
       } finally { if (btn) btn.disabled = false; }
     });
   }
@@ -417,6 +429,7 @@
     const pwdRegs = getAll("pwd_registration_entry");
     const pwdMembers = pwdNames.map((n,i)=>({name:n,id:(pwdIds[i]||""),registration:(pwdRegs[i]||"")})).filter(x=>x.name||x.id);
     return {
+      id: get("resident_id") ? Number(get("resident_id")) : null,
       last_name:get("last_name"), first_name:get("first_name"), middle_name:get("middle_name"), suffix:get("suffix")==="None"?"":get("suffix"),
       sex:get("sex"), date_of_birth:get("date_of_birth")||null, age: age?Number(age):null,
       place_of_birth:get("place_of_birth"), citizenship:get("citizenship")||"Filipino", religion,
@@ -449,7 +462,7 @@
       wall_material:get("wall_material"), roof_material:get("roof_material"), floor_material:get("floor_material"),
       cooking_fuel:get("cooking_fuel"), water_source:get("water_source"),
       gov_id_type:get("gov_id_type"), gov_id_number:get("gov_id_number"),
-      verification_status:get("verification_status")||"Pending Verification", registration_status:get("registration_status")||"Pending Verification",
+      registration_status:get("registration_status")||"Pending Verification",
       registration_date:get("registration_date")||null, remarks:get("remarks")
     };
   }
@@ -488,14 +501,89 @@
     setText("stat-total-residents", String(rows.length));
     setText("stat-eligible", String(rows.filter(r => r.eligible === "Eligible").length));
     setText("stat-not-eligible", String(rows.filter(r => r.eligible !== "Eligible").length));
-    renderResidentTable("dept-residents-table", rows, { canMark: role !== "mcr" });
+    renderResidentTable("dept-residents-table", rows, { canMark: role !== "mcr", canVerify: role === "mcr" });
     bindMarkButtons(role); bindReportFilters(rows, role);
   }
   function bindMarkButtons(role) {
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-mark-service]"); if (!btn) return;
-      openMarkModal(btn.getAttribute("data-mark-service"), role);
+    document.addEventListener("click", async (e) => {
+      const markBtn = e.target.closest("[data-mark-service]");
+      if (markBtn) { openMarkModal(markBtn.getAttribute("data-mark-service"), role); return; }
+      const editBtn = e.target.closest("[data-edit-resident]");
+      if (editBtn) { await openResidentEditor(editBtn.getAttribute("data-edit-resident")); return; }
+      const verifyBtn = e.target.closest("[data-verify-resident]");
+      if (verifyBtn) { await promptVerifyResident(verifyBtn.getAttribute("data-verify-resident")); return; }
+      const regBtn = e.target.closest("[data-reg-resident]");
+      if (regBtn) { await promptRegistrationStatus(regBtn.getAttribute("data-reg-resident")); return; }
     });
+  }
+
+  async function openResidentEditor(id) {
+    try {
+      if (!db) throw new Error("Supabase not connected.");
+      showStatus("mayor-status", "Loading resident record...", "info");
+      const rec = await rpc("get_resident_by_id", { p_id: Number(id) });
+      const form = document.getElementById("resident-form");
+      if (!form || !rec) throw new Error("Record not found.");
+      form.reset();
+      form.querySelector("#resident_id").value = rec.id || "";
+      const set = (name, val) => { const el=form.elements.namedItem(name); if(!el) return; if(el.type==="checkbox"||el.type==="radio") return; el.value = val ?? ""; };
+      ["first_name","middle_name","last_name","suffix","sex","date_of_birth","age","place_of_birth","citizenship","religion","civil_status","household_no","sector_membership","organization_name","organization_type","current_address","permanent_address","years_residing","months_residing","date_started_residing","previous_address","residency_status","housing_ownership","residency_classification","proof_of_residency","registered_voter","contact_no","email","philhealth_no","philhealth_category","pwd","pwd_id_no","pwd_member_name","pwd_registration","senior_citizen","senior_id_no","solo_parent","solo_parent_registered","solo_parent_id_no","educational_attainment","enrolled","grade_year_level","school_name","school_location","school_type","employment_status","occupation","workplace","monthly_income","blood_type","pregnancy_status","pregnancy_age","pregnancy_category","lactating_status","lmp","edc","prenatal_checkups","nutrition_status","height_cm","weight_kg","bmi","disaster_assistance_needed","evacuation_accessible","emergency_contact_name","emergency_contact_relation","emergency_contact_no","wall_material","roof_material","floor_material","cooking_fuel","water_source","gov_id_type","gov_id_number","municipal_id_no","registration_reference_no","registration_date","registration_status","remarks"].forEach(k=>set(k, rec[k]));
+      // map email field name
+      set("resident_email", rec.email);
+      // checkboxes
+      const setChecks = (name, arr) => { const vals = Array.isArray(arr)?arr:[]; form.querySelectorAll(`[name="${name}"]`).forEach(el=>{ el.checked = vals.includes(el.value); }); };
+      setChecks("disability_types", rec.disability_types); setChecks("senior_pension_source", rec.senior_pension_source); setChecks("assistance_programs", rec.assistance_programs);
+      setChecks("financial_support_source", rec.financial_support_source); setChecks("disaster_assistance", rec.disaster_assistance); setChecks("special_evacuation", rec.special_evacuation);
+      // household members
+      const wrap=document.getElementById("household-members");
+      if(wrap){ wrap.innerHTML=""; const members=Array.isArray(rec.household_members)?rec.household_members:[]; (members.length?members:[{}]).forEach(m=>{ window.addHouseholdRow(); const row=wrap.querySelectorAll("[data-household-row]"); const r=row[row.length-1]; r.querySelector('[name="hh_name"]').value=m.full_name||""; r.querySelector('[name="hh_relation"]').value=m.relation||""; r.querySelector('[name="hh_dob"]').value=m.date_of_birth||""; r.querySelector('[name="hh_age"]').value=m.age??""; r.querySelector('[name="hh_sex"]').value=m.sex||""; }); }
+      // 21-A declarations
+      try {
+        const { data: decls } = await db.from("service_declarations").select("*").eq("resident_id", rec.id);
+        const map = {aics_medical:"svc_aics_medical",aics_burial:"svc_aics_burial",aics_transportation:"svc_aics_transport",aics_food:"svc_aics_food",aics_educational:"svc_aics_educ",lingap_masa_medicine:"svc_medicine",lgu_burial:"svc_lgu_burial",turok_alaga:"svc_antirabies",seeds_fertilizer:"svc_seeds",relief_goods:"svc_relief"};
+        (decls||[]).forEach(d=>{ const p=map[d.service_code]; if(!p) return; set(p+"_received", d.received?"Yes":"No"); set(p+"_date", d.date_last_received||""); const src=(d.office_source||""); const sel=form.elements.namedItem(p+"_source"); if(sel){ const opts=Array.from(sel.options||[]).map(o=>o.value); if(opts.includes(src)) sel.value=src; else { sel.value = src?"Other":""; const det=form.elements.namedItem(p+"_source_detail"); if(det) det.value=src; } } });
+      } catch(e) { console.warn("Could not load 21-A declarations", e); }
+      document.getElementById("resident-modal")?.classList.remove("hidden"); document.body.classList.add("modal-open");
+      if (typeof form._resetWizard === "function") form._resetWizard();
+      showStatus("resident-form-status", `Editing resident record #${rec.id}. Make changes then save.`, "info");
+      showStatus("mayor-status", "", "info");
+      form.dispatchEvent(new Event("change"));
+    } catch (err) {
+      console.error(err);
+      showStatus("mayor-status", "Could not load record: " + (err.message || err), "danger");
+    }
+  }
+
+  async function promptVerifyResident(id) {
+    try {
+      if (!db) throw new Error("Supabase not connected.");
+      const status = prompt("Verification status (Verified / Pending Verification / For Correction / For Further Validation / Rejected):", "Verified");
+      if (!status) return;
+      const remarks = prompt("Remarks (optional):", "") || "";
+      await rpc("verify_resident_record", { p_resident_id: Number(id), p_verification_status: status, p_remarks: remarks });
+      showStatus("mayor-status", "Verification updated.", "success");
+      showStatus("config-status", "Verification updated.", "success");
+      await loadMayorResidents(getSession());
+      if (page !== "mayor") location.reload();
+    } catch (err) {
+      console.error(err);
+      alert("Verification failed: " + (err.message || err));
+    }
+  }
+
+  async function promptRegistrationStatus(id) {
+    try {
+      if (!db) throw new Error("Supabase not connected.");
+      const status = prompt("Registration status (Pending Verification / Verified / Approved / Released):", "Approved");
+      if (!status) return;
+      const remarks = prompt("Remarks (optional):", "") || "";
+      await rpc("update_resident_registration_status", { p_resident_id: Number(id), p_registration_status: status, p_remarks: remarks });
+      showStatus("mayor-status", "Registration status updated.", "success");
+      await loadMayorResidents(getSession());
+    } catch (err) {
+      console.error(err);
+      alert("Update failed: " + (err.message || err));
+    }
   }
   function openMarkModal(residentId) {
     const modal = document.getElementById("mark-modal");

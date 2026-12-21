@@ -96,6 +96,7 @@
       </header>
       <div class="admin-request-modal-content">
         <form class="auth-form" id="resident-form">
+          <input type="hidden" name="resident_id" id="resident_id">
           <div class="status-banner" id="resident-form-status" style="display:none"></div>
           <div class="form-stepper" id="form-stepper">
             <span class="step-pill active" data-step-pill="1">1. Basic Identity</span>
@@ -493,7 +494,7 @@
               </div>
               <div class="field" id="gov-id-number-wrap"><label>ID Number</label><input name="gov_id_number"></div>
               <div class="field"><label>Registration Date (MM/DD/YYYY)</label><input name="registration_date" type="date"></div>
-              <div class="field"><label>Verification Status (review)</label><select name="verification_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>For Correction</option><option>For Further Validation</option><option>Rejected</option></select></div>
+
               <div class="field"><label>Registration Status</label><select name="registration_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>Approved</option><option>Released</option></select></div>
               <div class="field"><label>Municipal ID Number (auto-assigned)</label><input name="municipal_id_no" id="municipal_id_no" readonly placeholder="Auto-assigned on save"></div>
               <div class="field"><label>Registration / Service Reference Number (auto-assigned)</label><input name="registration_reference_no" id="registration_reference_no" readonly placeholder="Auto-assigned on save"></div>
