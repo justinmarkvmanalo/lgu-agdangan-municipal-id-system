@@ -100,8 +100,8 @@
       roleButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       roleInput.value = btn.dataset.roleSwitch;
-      setText("auth-title", ${roleLabels[roleInput.value] || "Account"} Sign In);
-      setText("auth-subtitle", Use your  account to continue.);
+      setText("auth-title", `${roleLabels[roleInput.value] || "Account"} Sign In`);
+      setText("auth-subtitle", `Use your ${roleLabels[roleInput.value] || "selected"} account to continue.`);
     }));
 
     form.addEventListener("submit", async (e) => {
@@ -183,7 +183,7 @@
     bindResidentForm();
     let rows = sampleResidents();
     if (db) {
-      try { rows = await rpc("get_residents_overview", { p_actor_role: s.role }); rows = normalizeResidents(rows); } catch (e) { showStatus("mayor-status", "Preview mode: " + e.message, "warning"); rows = sampleResidents(); }
+      try { rows = normalizeResidents(await rpc("get_residents_overview")); } catch (e) { showStatus("mayor-status", "Preview mode: " + e.message, "warning"); rows = sampleResidents(); }
     } else {
       showStatus("mayor-status", "Preview mode (no Supabase connected). Encoding will save once database is configured.", "warning");
     }
@@ -316,7 +316,7 @@
     const s = session || requireSession(); if (!s) return;
     let rows = sampleResidents();
     if (db) {
-      try { rows = normalizeResidents(await rpc("get_residents_overview", { p_actor_role: s.role })); } catch (e) { /* preview */ }
+      try { rows = normalizeResidents(await rpc("get_residents_overview")); } catch (e) { /* preview */ }
     }
     setText("stat-total-residents", String(rows.length));
     setText("stat-eligible", String(rows.filter(r => r.eligible === "Eligible").length));
