@@ -449,7 +449,7 @@
       wall_material:get("wall_material"), roof_material:get("roof_material"), floor_material:get("floor_material"),
       cooking_fuel:get("cooking_fuel"), water_source:get("water_source"),
       gov_id_type:get("gov_id_type"), gov_id_number:get("gov_id_number"),
-      verification_status:"Pending Verification", registration_status:get("registration_status")||"Pending Verification",
+      verification_status:get("verification_status")||"Pending Verification", registration_status:get("registration_status")||"Pending Verification",
       registration_date:get("registration_date")||null, remarks:get("remarks")
     };
   }
