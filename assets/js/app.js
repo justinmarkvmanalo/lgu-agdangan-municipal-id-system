@@ -103,14 +103,16 @@
     const canEdit = options.canEdit; // Mayor
     const canVerify = options.canVerify; // MCR/Mayor
     const canReg = options.canReg; // Mayor
+    const canCards = options.canCards;
     if (!rows.length) { el.innerHTML = '<p class="empty-state">No resident records found.</p>'; return; }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Barangay</th><th>Sex / Age</th><th>Verification</th><th>Registration</th><th>Last Service Received</th><th>Eligibility</th>${(canMark||canEdit||canVerify||canReg) ? "<th>Action</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr>
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Barangay</th><th>Sex / Age</th><th>Verification</th><th>Registration</th><th>Last Service Received</th><th>Eligibility</th>${canCards ? "<th>ID Card</th>" : ""}${(canMark||canEdit||canVerify||canReg) ? "<th>Action</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr>
       <td><strong>${escapeHtml(r.name)}</strong><div class="muted">${escapeHtml(r.civil_status||"")}</div></td>
       <td>${escapeHtml(r.barangay||"-")}</td><td>${escapeHtml(r.sex||"-")} / ${escapeHtml(String(r.age??"-"))}</td>
       <td><span class="badge ${r.verification === "Verified" ? "approved" : "pending"}">${escapeHtml(r.verification||"-")}</span></td>
       <td><span class="badge ${r.registration === "Released" || r.registration==="Approved" ? "approved" : "pending"}">${escapeHtml(r.registration||"-")}</span></td>
       <td>${escapeHtml(r.last_service || "-")}</td>
       <td><span class="badge ${r.eligible === "Eligible" ? "approved" : "rejected"}">${escapeHtml(r.eligible||"Check")}</span></td>
+      ${canCards ? `<td style="white-space:nowrap">${r.verification === "Verified" ? `<button type="button" class="button button-muted" data-id-card="${r.id}">View ID</button>` : `<span class="badge pending">Pending</span>`}</td>` : ""}
       ${(canMark||canEdit||canVerify||canReg) ? `<td style="white-space:nowrap">
         ${canEdit ? `<button type="button" class="button button-muted" data-edit-resident="${r.id}">Edit</button>` : ""}
         ${canVerify ? `<button type="button" class="button button-muted" data-verify-resident="${r.id}">Verify</button>` : ""}
@@ -135,6 +137,7 @@
   async function initMayor(session) {
     const s = session || requireSession(); if (!s) return;
     bindResidentForm();
+    bindMarkButtons("mayor");
     await loadMayorResidents(s);
   }
   async function loadMayorResidents(s) {
@@ -150,7 +153,7 @@
     setText("stat-verified", String(rows.filter(r => r.verification === "Verified").length));
     setText("stat-pending", String(rows.filter(r => r.verification !== "Verified").length));
     setText("stat-released", String(rows.filter(r => r.registration === "Released").length));
-    renderResidentTable("mayor-residents-table", rows, { canEdit: true, canReg: true });
+    renderResidentTable("mayor-residents-table", rows, { canEdit: true, canReg: true, canCards: true });
   }
 
   function bindResidentForm() {
@@ -204,6 +207,63 @@
     const setVal = (name,v) => { const el=q(name); if (el && String(el.value)!==String(v)) el.value = v; };
     const clearNames = (names) => names.forEach(n => form.querySelectorAll(`[name="${n}"]`).forEach(el => { if(el.type==="checkbox"||el.type==="radio") el.checked=false; else el.value=""; }));
     const show = (id, on) => { const el=document.getElementById(id); if(el) el.style.display = on?"":"none"; };
+    const photoInput = document.getElementById("resident_photo_file");
+    photoInput?.addEventListener("change", () => {
+      const img=document.getElementById("photo-preview"); if(!img) return;
+      const file=photoInput.files?.[0];
+      if(!file){ img.style.display="none"; img.src=""; return; }
+      const reader=new FileReader(); reader.onload=()=>{ img.src=reader.result; img.style.display="block"; }; reader.readAsDataURL(file);
+    });
+    document.getElementById('household-mode')?.addEventListener('change', (e)=>{
+      const existing = e.target.value === 'existing';
+      show('household-existing-wrap', existing);
+      show('household-quick-add', existing && !!get('household_id'));
+      if (!existing) { setVal('household_id',''); setVal('household_code',''); }
+    });
+    document.getElementById('is-household-head')?.addEventListener('change', (e)=>{
+      if (e.target.checked) setVal('relationship_to_head','Head');
+    });
+    document.getElementById('household-search-button')?.addEventListener('click', async ()=>{
+      const box=document.getElementById('household-search-results'); if(!box) return;
+      const query=document.getElementById('household-search')?.value || '';
+      box.textContent='Searching...';
+      try {
+        const rows = await rpc('search_households', { p_query: query });
+        if (!rows.length) { box.textContent='No households found. Try a different search.'; return; }
+        box.innerHTML = rows.map(h=>`<div style="padding:6px 0;border-bottom:1px solid #eef2eb"><button type="button" class="button button-muted" data-household-select="${h.id}" data-household-code="${escapeHtml(h.household_code)}" data-household-count="${Number(h.member_count||0)}">Use ${escapeHtml(h.household_code)}</button> <span>${escapeHtml(h.head_name)} · ${escapeHtml(h.address||'No address')} · ${Number(h.member_count||0)} members</span></div>`).join('');
+      } catch(err) { console.error(err); box.textContent='Household search failed: ' + (err.message||err); }
+    });
+    document.getElementById('household-search-results')?.addEventListener('click', (e)=>{
+      const btn=e.target.closest('[data-household-select]'); if(!btn) return;
+      setVal('household_id', btn.getAttribute('data-household-select'));
+      setVal('household_code', btn.getAttribute('data-household-code'));
+      show('household-quick-add', true);
+      const note=document.getElementById('household-count-note');
+      if(note) note.textContent=`Linked household ${btn.getAttribute('data-household-code')}: ${btn.getAttribute('data-household-count')} encoded member(s). Add rows below only for unencoded members.`;
+      showStatus('resident-form-status', `Household ${btn.getAttribute('data-household-code')} selected.`, 'info');
+    });
+    document.getElementById('add-quick-member')?.addEventListener('click', async ()=>{
+      const st=document.getElementById('quick-member-status'); if(!st) return;
+      const householdId=get('household_id'); if(!householdId){ st.textContent='Select a household first.'; return; }
+      const fullName=document.getElementById('quick-member-name')?.value || '';
+      if(!fullName.trim()){ st.textContent='Full name is required.'; return; }
+      st.textContent='Adding member...';
+      try {
+        const dob=document.getElementById('quick-member-dob')?.value || null;
+        const age=dob ? ageFromDob(dob) : null;
+        await rpc('add_household_member', {
+          p_household_id: Number(householdId), p_full_name: fullName.trim(),
+          p_relation: document.getElementById('quick-member-relation')?.value || null,
+          p_date_of_birth: dob, p_age: age ? Number(age) : null,
+          p_sex: document.getElementById('quick-member-sex')?.value || null
+        });
+        st.textContent=`${fullName.trim()} added to household ${get('household_code')}.`;
+        document.getElementById('quick-member-name').value='';
+        document.getElementById('quick-member-relation').value='';
+        document.getElementById('quick-member-dob').value='';
+        document.getElementById('quick-member-sex').value='';
+      } catch(err){ console.error(err); st.textContent='Add failed: ' + (err.message||err); }
+    });
 
     function syncHouseholdRows() {
       const n = parseInt(get('household_no') || '1', 10);
@@ -344,15 +404,38 @@
         }
         if (!db) throw new Error("Supabase is not connected. Set Supabase URL/anon key in assets/js/supabase-config.js.");
         const residentId = await rpc("upsert_resident_record", { p_payload: payload });
-        // keep id for future edits in this session
         const idField = form.querySelector('#resident_id'); if (idField) idField.value = residentId;
         let warn = "";
+        const householdMode = get('household_mode') || 'new';
+        let householdId = get('household_id') ? Number(get('household_id')) : null;
+        if (householdMode === 'existing' && !householdId) throw new Error("Select an existing household before saving.");
+        if (householdMode === 'new' && !householdId) {
+          const household = await rpc('create_or_get_household', {
+            p_household_code: null,
+            p_head_resident_id: (document.getElementById('is-household-head')?.checked ? residentId : null),
+            p_address: payload.current_address || null,
+            p_barangay: document.querySelector('[name="barangay"]')?.value || null
+          });
+          const hh = Array.isArray(household) ? household[0] : household;
+          householdId = hh?.id || null;
+          setVal('household_id', householdId || '');
+          setVal('household_code', hh?.household_code || '');
+        }
+        if (householdId) {
+          await rpc('link_resident_to_household', {
+            p_resident_id: Number(residentId), p_household_id: Number(householdId),
+            p_relationship_to_head: get('relationship_to_head') || null,
+            p_is_household_head: !!document.getElementById('is-household-head')?.checked
+          });
+        }
         try { await saveServiceDeclarations(residentId, form); } catch (de) { console.error("Declaration save error:", de); warn += " 21-A declarations not fully saved: " + (de.message||de); }
-        // optional file uploads (needs Supabase Storage bucket: resident-documents)
         try { warn += await uploadResidentDocuments(residentId, form); } catch (ue) { console.error("Upload error:", ue); warn += " File upload skipped: " + (ue.message||ue); }
-        const idMsg = ` Municipal ID: ${payload.municipal_id_no} | Ref: ${payload.registration_reference_no}.`;
+        const idMsg = ` Municipal ID: ${payload.municipal_id_no} | Ref: ${payload.registration_reference_no}${get('household_code') ? ` | Household: ${get('household_code')}` : ''}.`;
         showStatus("resident-form-status", "Resident record saved successfully." + idMsg + warn, warn ? "warning" : "success");
+        const keepHouseholdId = householdId, keepHouseholdCode = get('household_code');
         form.reset();
+        const photoPreview=document.getElementById('photo-preview'); if(photoPreview){ photoPreview.style.display='none'; photoPreview.src=''; }
+        setVal('household_mode', keepHouseholdId ? 'existing' : 'new'); show('household-existing-wrap', !!keepHouseholdId); show('household-quick-add', !!keepHouseholdId); setVal('household_id', keepHouseholdId || ''); setVal('household_code', keepHouseholdCode || '');
         // reset household rows
         const wrap=document.getElementById("household-members");
         if(wrap){ const rows=wrap.querySelectorAll("[data-household-row]"); rows.forEach((r,i)=>{ if(i>0) r.remove(); else r.querySelectorAll("input,select").forEach(i=>i.value=""); }); }
@@ -366,7 +449,7 @@
         const msg = (err && (err.message || err.error_description || err.details)) ? (err.message || err.error_description || err.details) : "Save failed.";
       const hint = (err && err.hint) ? ` (${err.hint})` : "";
       const code = (err && err.code) ? ` [${err.code}]` : "";
-      showStatus("resident-form-status", `Save failed${code}: ${msg}${hint}. Check Supabase URL/key, SQL 001-005 setup, and that this account has a Mayor profile row.`, "danger");
+      showStatus("resident-form-status", `Save failed${code}: ${msg}${hint}. Check Supabase URL/key, SQL 001-007 setup, and that this account has a Mayor profile row.`, "danger");
       } finally { if (btn) btn.disabled = false; }
     });
   }
@@ -376,17 +459,24 @@
     const bucket = "resident-documents";
     const fd = new FormData(form);
     const files = [
-      ["proof_of_residency_file", "proof-of-residency"],
-      ["government_id_file", "government-id"]
+      ["resident_photo_file", "resident-photo", "p_photo_path"],
+      ["proof_of_residency_file", "proof-of-residency", "p_proof_path"],
+      ["government_id_file", "government-id", "p_government_id_path"]
     ];
     let warn = "";
-    for (const [field, label] of files) {
+    const paths = {};
+    for (const [field, label, key] of files) {
       const file = fd.get(field);
       if (!(file instanceof File) || !file.name || file.size === 0) continue;
       const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
       const path = `${residentId}/${label}-${Date.now()}.${ext}`;
       const { error } = await db.storage.from(bucket).upload(path, file, { upsert: true });
       if (error) warn += ` ${label} upload failed: ${error.message}.`;
+      else paths[key] = path;
+    }
+    if (Object.keys(paths).length) {
+      try { await rpc("save_resident_document_paths", { p_resident_id: Number(residentId), ...paths }); }
+      catch (e) { warn += ` Uploaded files saved to storage but path save failed: ${e.message || e}.`; }
     }
     return warn;
   }
@@ -514,6 +604,8 @@
       if (verifyBtn) { await promptVerifyResident(verifyBtn.getAttribute("data-verify-resident")); return; }
       const regBtn = e.target.closest("[data-reg-resident]");
       if (regBtn) { await promptRegistrationStatus(regBtn.getAttribute("data-reg-resident")); return; }
+      const idCardBtn = e.target.closest("[data-id-card]");
+      if (idCardBtn) { await openIdCards(idCardBtn.getAttribute("data-id-card")); return; }
     });
   }
 
@@ -527,9 +619,29 @@
       form.reset();
       form.querySelector("#resident_id").value = rec.id || "";
       const set = (name, val) => { const el=form.elements.namedItem(name); if(!el) return; if(el.type==="checkbox"||el.type==="radio") return; el.value = val ?? ""; };
-      ["first_name","middle_name","last_name","suffix","sex","date_of_birth","age","place_of_birth","citizenship","religion","civil_status","household_no","sector_membership","organization_name","organization_type","current_address","permanent_address","years_residing","months_residing","date_started_residing","previous_address","residency_status","housing_ownership","residency_classification","proof_of_residency","registered_voter","contact_no","email","philhealth_no","philhealth_category","pwd","pwd_id_no","pwd_member_name","pwd_registration","senior_citizen","senior_id_no","solo_parent","solo_parent_registered","solo_parent_id_no","educational_attainment","enrolled","grade_year_level","school_name","school_location","school_type","employment_status","occupation","workplace","monthly_income","blood_type","pregnancy_status","pregnancy_age","pregnancy_category","lactating_status","lmp","edc","prenatal_checkups","nutrition_status","height_cm","weight_kg","bmi","disaster_assistance_needed","evacuation_accessible","emergency_contact_name","emergency_contact_relation","emergency_contact_no","wall_material","roof_material","floor_material","cooking_fuel","water_source","gov_id_type","gov_id_number","municipal_id_no","registration_reference_no","registration_date","registration_status","remarks"].forEach(k=>set(k, rec[k]));
-      // map email field name
+      ["first_name","middle_name","last_name","suffix","sex","date_of_birth","age","place_of_birth","citizenship","religion","civil_status","household_no","relationship_to_head","sector_membership","organization_name","organization_type","current_address","permanent_address","years_residing","months_residing","date_started_residing","previous_address","residency_status","housing_ownership","residency_classification","proof_of_residency","registered_voter","contact_no","email","philhealth_no","philhealth_category","pwd","pwd_id_no","pwd_member_name","pwd_registration","senior_citizen","senior_id_no","solo_parent","solo_parent_registered","solo_parent_id_no","educational_attainment","enrolled","grade_year_level","school_name","school_location","school_type","employment_status","occupation","workplace","monthly_income","blood_type","pregnancy_status","pregnancy_age","pregnancy_category","lactating_status","lmp","edc","prenatal_checkups","nutrition_status","height_cm","weight_kg","bmi","disaster_assistance_needed","evacuation_accessible","emergency_contact_name","emergency_contact_relation","emergency_contact_no","wall_material","roof_material","floor_material","cooking_fuel","water_source","gov_id_type","gov_id_number","municipal_id_no","registration_reference_no","registration_date","registration_status","remarks"].forEach(k=>set(k, rec[k]));
       set("resident_email", rec.email);
+      const headCheck = document.getElementById("is-household-head"); if (headCheck) headCheck.checked = !!rec.is_household_head;
+      set("household_id", rec.household_id || "");
+      if (rec.household_id) {
+        try {
+          const hh = await rpc("get_household_by_id", { p_household_id: Number(rec.household_id) });
+          const household = Array.isArray(hh) ? hh[0] : hh;
+          set("household_code", household?.household_code || "");
+          set("household_mode", "existing");
+          show("household-existing-wrap", true); show("household-quick-add", true);
+          set("household-search", `${household?.household_code || ""} ${household?.head_name || ""}`.trim());
+        } catch (e) { console.warn("Could not load household", e); }
+      } else {
+        set("household_mode", "new"); show("household-existing-wrap", false); show("household-quick-add", false);
+      }
+      if (rec.photo_path && db) {
+        try {
+          const { data: signed, error: signedError } = await db.storage.from("resident-documents").createSignedUrl(rec.photo_path, 3600);
+          const img = document.getElementById("photo-preview");
+          if (!signedError && signed?.signedUrl && img) { img.src = signed.signedUrl; img.style.display = "block"; }
+        } catch (e) { console.warn("Could not preview photo", e); }
+      }
       // checkboxes
       const setChecks = (name, arr) => { const vals = Array.isArray(arr)?arr:[]; form.querySelectorAll(`[name="${name}"]`).forEach(el=>{ el.checked = vals.includes(el.value); }); };
       setChecks("disability_types", rec.disability_types); setChecks("senior_pension_source", rec.senior_pension_source); setChecks("assistance_programs", rec.assistance_programs);
@@ -585,6 +697,101 @@
       alert("Update failed: " + (err.message || err));
     }
   }
+  function formatCardDate(value) {
+    if (!value) return "-";
+    const date = new Date(`${value}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return String(value).toUpperCase();
+    return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }).toUpperCase();
+  }
+  function cardValue(value) { return escapeHtml(value || "-"); }
+  function idCardInitials(card) { return `${card.first_name?.[0] || ""}${card.last_name?.[0] || ""}`.toUpperCase() || "ID"; }
+  function idCardMarkup(card) {
+    const idNo = card.municipal_id_no || `AGD-${new Date().getFullYear()}-${String(card.id).padStart(5, "0")}`;
+    const photo = card.photo_url
+      ? `<img src="${escapeHtml(card.photo_url)}" alt="Resident photo">`
+      : `<span class="id-card-photo-initials">${escapeHtml(idCardInitials(card))}</span>`;
+    return `<section class="id-card-page" data-id-card-page="${card.id}">
+      <article class="id-card id-card-front">
+        <div class="id-card-top">
+          <img class="id-card-seal" src="/assets/images/agdangan-seal.webp" alt="Agdangan seal">
+          <div class="id-card-office">
+            <span>REPUBLIKA NG PILIPINAS</span>
+            <span>Lalawigan ng Quezon</span>
+            <strong>PAMBAYANG PAGKAKAKILANLAN</strong>
+            <strong>Bayan ng Agdangan</strong>
+          </div>
+          <img class="id-card-seal" src="/assets/images/agdangan-seal.webp" alt="Agdangan seal">
+        </div>
+        <div class="id-card-number"><span>I.D. No.</span><strong>${cardValue(idNo)}</strong></div>
+        <div class="id-card-front-body">
+          <div class="id-card-photo">${photo}</div>
+          <div class="id-card-fields">
+            <p><span>Last Name / Apelyido:</span><strong>${cardValue(card.last_name)}</strong></p>
+            <p><span>First Name / Pangalan:</span><strong>${cardValue(card.first_name)}</strong></p>
+            <p><span>Middle Name / Gitnang Pangalan:</span><strong>${cardValue(card.middle_name)}</strong></p>
+            <p><span>Address / Tirahan:</span><strong>${cardValue(card.current_address)}</strong></p>
+            <p><span>Birthdate / Petsa ng Kapanganakan:</span><strong>${formatCardDate(card.date_of_birth)}</strong></p>
+          </div>
+        </div>
+        <div class="id-card-signature"><span>${cardValue(`${card.first_name || ""} ${card.last_name || ""}`.trim())}</span><small>Signature</small></div>
+      </article>
+      <article class="id-card id-card-back">
+        <div class="id-card-back-heading">
+          <strong>AGDANGAN</strong>
+          <span>If found, please return to the nearest LGU Office.</span>
+          <small>www.agdmids.gov.ph</small>
+        </div>
+        <div class="id-card-back-grid">
+          <p><span>Blood Type / Uri ng Dugo:</span><strong>${cardValue(card.blood_type)}</strong></p>
+          <p><span>Place of Birth / Lugar ng Kapanganakan:</span><strong>${cardValue(card.place_of_birth)}</strong></p>
+          <p><span>Marital Status / Kalagayang Marital:</span><strong>${cardValue(card.civil_status)}</strong></p>
+          <p><span>Sex / Kasarian:</span><strong>${cardValue(card.sex)}</strong></p>
+          <p><span>Citizenship / Pagkamamamayan:</span><strong>${cardValue(card.citizenship)}</strong></p>
+          <p><span>Household ID Number:</span><strong>${cardValue(card.household_id_number)}</strong></p>
+          <p><span>Emergency Contact:</span><strong>${cardValue(card.emergency_contact_name)} ${cardValue(card.emergency_contact_no)}</strong></p>
+          <p><span>Date Issuance / Petsa ng Pagpapalabas:</span><strong>${formatCardDate(card.date_issuance)}</strong></p>
+        </div>
+        <div class="id-card-back-footer">AGDANGAN &nbsp; AGDANGAN &nbsp; AGDANGAN</div>
+      </article>
+    </section>`;
+  }
+  async function openIdCards(residentId) {
+    const modal = document.getElementById("id-card-modal");
+    const output = document.getElementById("id-card-print");
+    if (!modal || !output) return;
+    modal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    output.innerHTML = "";
+    showStatus("id-card-status", "Preparing verified municipal ID cards...", "info");
+    try {
+      if (!db) throw new Error("Supabase is not connected.");
+      const data = await rpc("get_verified_id_cards", residentId ? { p_resident_id: Number(residentId) } : {});
+      const cards = Array.isArray(data) ? data : data ? [data] : [];
+      if (!cards.length) {
+        showStatus("id-card-status", "No verified residents are available for ID card generation.", "warning");
+        return;
+      }
+      await Promise.all(cards.map(async (card) => {
+        if (!card.photo_path) return;
+        try {
+          const { data: signed, error } = await db.storage.from("resident-documents").createSignedUrl(card.photo_path, 3600);
+          if (!error && signed?.signedUrl) card.photo_url = signed.signedUrl;
+        } catch (e) { console.warn("Could not load ID photo", e); }
+      }));
+      output.innerHTML = cards.map(idCardMarkup).join("");
+      showStatus("id-card-status", `${cards.length} verified municipal ID card${cards.length === 1 ? "" : "s"} generated. Use Print to save as PDF.`, "success");
+    } catch (err) {
+      console.error(err);
+      showStatus("id-card-status", "Could not generate ID cards: " + (err.message || err), "danger");
+    }
+  }
+  window.openIdCards = openIdCards;
+  window.closeIdCardModal = function () {
+    document.getElementById("id-card-modal")?.classList.add("hidden");
+    document.body.classList.remove("modal-open");
+  };
+  window.printIdCards = function () { window.print(); };
+
   function openMarkModal(residentId) {
     const modal = document.getElementById("mark-modal");
     if (!modal) { alert("Connect Supabase to mark assistance distribution."); return; }

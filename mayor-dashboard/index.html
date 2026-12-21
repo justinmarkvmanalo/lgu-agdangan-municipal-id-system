@@ -74,6 +74,7 @@
         <h3>Household Information and Municipal ID Registration Form</h3>
         <p class="empty-state">Mayor's Office is the sole encoding account. All fields follow the official MUN-ID form.</p>
         <button type="button" class="button button-primary" id="open-resident-form" onclick="document.getElementById('resident-modal').classList.remove('hidden');document.body.classList.add('modal-open')">Encode New Resident</button>
+        <button type="button" class="button button-muted" id="open-id-cards" onclick="openIdCards()">View/Print Verified ID Cards</button>
       </article>
 
       <article class="dashboard-card dashboard-card-wide">
@@ -139,6 +140,51 @@
               <p class="subtle">Each member's Age is computed from Date of Birth. Number of Household Members counts the applicant plus the members listed.</p>
               <div class="field" style="max-width:260px;margin:10px 0"><label>Number of Household Members (including applicant)</label><input name="household_no" id="household_no" type="number" min="1" value="1"></div>
               <p class="subtle" id="household-count-note">Household member rows below should match this count (excluding applicant).</p>
+              <div class="field-grid" style="margin:10px 0;padding:12px;border:1px solid #dbe5d8;border-radius:12px;background:#fbfdf9">
+                <div class="field">
+                  <label>Household Group</label>
+                  <select name="household_mode" id="household-mode">
+                    <option value="new">Create new household ID for this family</option>
+                    <option value="existing">Use existing household ID</option>
+                  </select>
+                </div>
+                <div class="field" id="household-existing-wrap" style="display:none">
+                  <label>Find Existing Household</label>
+                  <div style="display:flex;gap:8px">
+                    <input id="household-search" placeholder="Search ID, head name, barangay, address">
+                    <button type="button" class="button button-muted" id="household-search-button">Search</button>
+                  </div>
+                  <div id="household-search-results" class="subtle" style="margin-top:8px"></div>
+                </div>
+                <div class="field">
+                  <label>Household ID</label>
+                  <input name="household_code" id="household-code" readonly placeholder="Auto-assigned on save">
+                  <input type="hidden" name="household_id" id="household-id">
+                </div>
+                <div class="field">
+                  <label>Relationship to Household Head</label>
+                  <select name="relationship_to_head" id="relationship-to-head">
+                    <option value="">Select</option><option value="Head">Head</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option>
+                  </select>
+                </div>
+                <div class="field field-full">
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_household_head" id="is-household-head"> This applicant is the household head</label>
+                </div>
+                <div class="field field-full">
+                  <p class="subtle" style="margin-top:4px">Use one Household ID for every encoded family member. If a member was missed, encode that person later and select the same Household ID. For members without a full resident record, use “Add unencoded member to this household”.</p>
+                </div>
+                <div class="field field-full" id="household-quick-add" style="display:none;border-top:1px solid #dbe5d8;padding-top:10px;margin-top:4px">
+                  <label>Add unencoded member to this household</label>
+                  <div class="field-grid">
+                    <div class="field"><input id="quick-member-name" placeholder="Full name"></div>
+                    <div class="field"><select id="quick-member-relation"><option value="">Relationship</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option></select></div>
+                    <div class="field"><input id="quick-member-dob" type="date"></div>
+                    <div class="field"><input id="quick-member-sex" placeholder="Sex"></div>
+                    <div class="field"><button type="button" class="button button-muted" id="add-quick-member">Add Member</button></div>
+                  </div>
+                  <div id="quick-member-status" class="subtle" style="margin-top:6px"></div>
+                </div>
+              </div>
               <div id="household-members">
                 <div class="field-grid" data-household-row>
                   <div class="field"><label>Full Name</label><input name="hh_name" type="text"></div>
@@ -501,6 +547,14 @@
               <div class="field field-full"><label>Remarks</label><input name="remarks"></div>
             </div>
             <div class="field-grid" style="margin-top:12px">
+              <div class="field">
+                <label>Resident Photo (2x2 / ID photo)</label>
+                <div id="photo-zone" style="border:1px dashed #b7c8b0;border-radius:14px;padding:12px;background:#fafcf8">
+                  <img id="photo-preview" alt="Resident photo preview" style="display:none;width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid #dbe5d8;margin-bottom:10px" />
+                  <input type="file" name="resident_photo_file" id="resident_photo_file" accept="image/*">
+                  <p class="subtle" style="margin-top:8px">Upload resident photo (used for Municipal ID). JPG/PNG recommended.</p>
+                </div>
+              </div>
               <div class="field"><label>Upload Proof of Residency (scan/photo)</label><input type="file" name="proof_of_residency_file" id="proof_of_residency_file" accept="image/*,.pdf"></div>
               <div class="field"><label>Upload Valid ID (scan/photo)</label><input type="file" name="government_id_file" id="government_id_file" accept="image/*,.pdf"></div>
             </div>
@@ -520,6 +574,26 @@
             </div>
           </div>
         </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="id-card-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeIdCardModal()"></div>
+    <section class="admin-request-modal-dialog id-card-dialog" role="dialog" aria-modal="true" aria-labelledby="id-card-modal-title">
+      <header class="admin-request-modal-header">
+        <div>
+          <p class="card-label">MUN-ID-CARD</p>
+          <h3 id="id-card-modal-title">Verified Municipal ID Cards</h3>
+        </div>
+        <div class="id-card-actions">
+          <button type="button" class="button button-primary" onclick="printIdCards()">Print Cards</button>
+          <button type="button" class="button button-muted" onclick="closeIdCardModal()">Close</button>
+        </div>
+      </header>
+      <div class="admin-request-modal-content">
+        <div class="status-banner" id="id-card-status" style="display:none"></div>
+        <div class="id-card-print" id="id-card-print"></div>
       </div>
     </section>
   </div>
