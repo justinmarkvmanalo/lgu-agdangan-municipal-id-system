@@ -2445,7 +2445,9 @@ button:focus {
 }
 
 #admin-requests-table,
-#admin-employees-table {
+#admin-employees-table,
+#mayor-residents-table,
+#dept-residents-table {
   overflow-x: auto;
   max-width: 100%;
 }

@@ -586,8 +586,9 @@
     const s = session || requireSession(); if (!s) return;
     let rows = [];
     if (db) {
-      try { rows = normalizeResidents(await rpc("get_residents_overview")); } catch (e) { console.error(e); }
-    } else { rows = []; showStatus("mayor-status","Supabase not connected.","warning"); }
+      try { rows = normalizeResidents(await rpc("get_residents_overview")); }
+      catch (e) { console.error(e); showStatus("dept-status", "Could not load residents: " + (e.message || e), "danger"); showStatus("mayor-status", "Could not load residents: " + (e.message || e), "danger"); }
+    } else { rows = []; showStatus("dept-status","Supabase not connected.","warning"); showStatus("mayor-status","Supabase not connected.","warning"); }
     setText("stat-total-residents", String(rows.length));
     setText("stat-eligible", String(rows.filter(r => r.eligible === "Eligible").length));
     setText("stat-not-eligible", String(rows.filter(r => r.eligible !== "Eligible").length));
@@ -674,9 +675,9 @@
       const remarks = prompt("Remarks (optional):", "") || "";
       await rpc("verify_resident_record", { p_resident_id: Number(id), p_verification_status: status, p_remarks: remarks });
       showStatus("mayor-status", "Verification updated.", "success");
-      showStatus("config-status", "Verification updated.", "success");
-      await loadMayorResidents(getSession());
-      if (page !== "mayor") location.reload();
+      showStatus("dept-status", "Verification updated.", "success");
+      if (page === "mayor") await loadMayorResidents(getSession());
+      else location.reload();
     } catch (err) {
       console.error(err);
       alert("Verification failed: " + (err.message || err));
@@ -811,7 +812,7 @@
         const ageOk=!ageGroup || (ageGroup==="0-17"&&age<18)||(ageGroup==="18-30"&&age>=18&&age<=30)||(ageGroup==="31-59"&&age>=31&&age<=59)||(ageGroup==="60+"&&age>=60);
         return (!barangay || (r.barangay||"").toLowerCase().includes(barangay)) && (!sex||r.sex===sex) && (!status||r.verification===status) && (!civil||r.civil_status===civil) && ageOk;
       });
-      renderResidentTable("dept-residents-table", filtered, { canMark: role !== "mcr" });
+      renderResidentTable("dept-residents-table", filtered, { canMark: role !== "mcr", canVerify: role === "mcr" });
       setText("report-count", String(filtered.length));
     });
   }
