@@ -32,33 +32,24 @@
       <div class="auth-copy-inner">
         <p class="section-label">Municipal ID System</p>
         <h2>Resident Registry &amp; Service Monitoring</h2>
-        <p>Sign in with your authorized LGU account.</p>
+        <p>Sign in with your authorized LGU account. Your dashboard will open automatically based on your account.</p>
       </div>
       <div class="auth-grid">
-        <div class="mini-card"><strong>Mayor's Office</strong><span>Full access: encode residents, manage records, settings, and overrides.</span></div>
-        <div class="mini-card"><strong>MCR / Departments</strong><span>Read-only resident records, eligibility lists, and service distribution marking.</span></div>
+        <div class="mini-card"><strong>One Secure Login</strong><span>Use your official LGU email and password. No role selection needed.</span></div>
+        <div class="mini-card"><strong>Role-Based Access</strong><span>Mayor, MCR, and department accounts are identified automatically after sign-in.</span></div>
       </div>
       <div class="status-banner" id="config-status" style="display:none"></div>
     </section>
 
     <section class="auth-card">
       <div class="auth-icon" aria-hidden="true"><img src="/assets/images/agdangan-seal.webp" alt=""></div>
-      <div class="role-switch" aria-label="Select login role">
-        <button type="button" class="active" data-role-switch="mayor">Mayor</button>
-        <button type="button" data-role-switch="mcr">MCR</button>
-        <button type="button" data-role-switch="mswdo">MSWDO</button>
-        <button type="button" data-role-switch="mho">MHO</button>
-        <button type="button" data-role-switch="agriculture">Agri</button>
-        <button type="button" data-role-switch="mdrrmo">MDRRMO</button>
-      </div>
       <form class="auth-form" id="login-form">
-        <h3 id="auth-title">Mayor's Office Sign In</h3>
-        <p class="muted" id="auth-subtitle">Use your Mayor's Office account to continue.</p>
+        <h3 id="auth-title">Account Sign In</h3>
+        <p class="muted" id="auth-subtitle">Enter your official LGU email and password.</p>
         <div class="field-grid">
           <div class="field field-full"><label for="email">Email</label><input id="email" name="email" type="email" placeholder="office@agdangan.gov.ph" required></div>
           <div class="field field-full"><label for="password">Password</label><input id="password" name="password" type="password" placeholder="Enter your password" required></div>
         </div>
-        <input id="selected-role" name="selectedRole" type="hidden" value="mayor">
         <div class="form-actions"><button type="submit" class="button button-primary">Sign In</button></div>
       </form>
     </section>

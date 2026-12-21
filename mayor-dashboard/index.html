@@ -21,6 +21,14 @@
     .modal-wide { max-width: 1180px; }
     .field textarea { min-height: 72px; resize: vertical; }
     .inline-note { font-size: 12px; color: #6b7a70; }
+    .form-stepper { display:flex; gap:8px; flex-wrap:wrap; margin: 0 0 14px; }
+    .form-stepper .step-pill { padding:8px 10px; border-radius:999px; background:#eef3ea; color:#44604f; font-size:12px; font-weight:700; border:1px solid #d8e5d2; }
+    .form-stepper .step-pill.active { background:#18492d; color:#fff; border-color:#18492d; }
+    .form-stepper .step-pill.done { background:#dfeee3; color:#18492d; }
+    .form-step { display:none; }
+    .form-step.active { display:block; }
+    .wizard-actions { display:flex; justify-content:space-between; gap:10px; margin-top:18px; flex-wrap:wrap; }
+    .wizard-actions .left, .wizard-actions .right { display:flex; gap:10px; flex-wrap:wrap; }
   </style>
 </head>
 <body class="app-shell dashboard-page admin-page" data-page="mayor">
@@ -89,21 +97,27 @@
       <div class="admin-request-modal-content">
         <form class="auth-form" id="resident-form">
           <div class="status-banner" id="resident-form-status" style="display:none"></div>
+          <div class="form-stepper" id="form-stepper">
+            <span class="step-pill active" data-step-pill="1">1. Basic Identity</span>
+            <span class="step-pill" data-step-pill="2">2. Household & Residency</span>
+            <span class="step-pill" data-step-pill="3">3. Social Services & Education</span>
+            <span class="step-pill" data-step-pill="4">4. Livelihood & Health</span>
+            <span class="step-pill" data-step-pill="5">5. Disaster, Housing & Facilities</span>
+            <span class="step-pill" data-step-pill="6">6. Verification & ID</span>
+          </div>
 
+          <div class="form-step active" data-form-step="1">
           <div class="form-section">
             <h4>A. Personal Information</h4>
+            <p class="subtle">System note: Fill in Sex (Q2) and Date of Birth (Q3) first. Age is computed automatically and rules below will show/hide questions.</p>
             <div class="field-grid">
               <div class="field"><label>1. First Name</label><input name="first_name" required></div>
               <div class="field"><label>Middle Name</label><input name="middle_name"></div>
               <div class="field"><label>Last Name</label><input name="last_name" required></div>
-              <div class="field"><label>Suffix</label>
-                <select name="suffix"><option value="">None</option><option>Jr.</option><option>Sr.</option><option>II</option><option>III</option><option>IV</option></select>
-              </div>
-              <div class="field"><label>2. Sex</label>
-                <select name="sex" required><option value="">Select</option><option>Male</option><option>Female</option><option>LGBTQIA+</option></select>
-              </div>
-              <div class="field"><label>3. Date of Birth (MM/DD/YYYY)</label><input name="date_of_birth" type="date" id="dob"></div>
-              <div class="field"><label>4. Age</label><input name="age" type="number" min="0" id="age"></div>
+              <div class="field"><label>Suffix</label><select name="suffix"><option value="">None</option><option>Jr.</option><option>Sr.</option><option>II</option><option>III</option><option>IV</option></select></div>
+              <div class="field"><label>2. Sex</label><select name="sex" id="sex" required><option value="">Select</option><option>Male</option><option>Female</option><option>LGBTQIA+</option></select></div>
+              <div class="field"><label>3. Date of Birth (MM/DD/YYYY)</label><input name="date_of_birth" type="date" id="dob" required></div>
+              <div class="field"><label>4. Age (auto)</label><input name="age" type="number" min="0" id="age" readonly></div>
               <div class="field"><label>5. Place of Birth</label><input name="place_of_birth"></div>
               <div class="field"><label>6. Citizenship/Nationality</label><input name="citizenship" value="Filipino"></div>
               <div class="field"><label>7. Religion / Religious Affiliation</label>
@@ -113,15 +127,16 @@
                 <select name="civil_status"><option value="">Select</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option><option>Divorced</option><option>Live-in/Cohabiting</option><option>Other</option></select>
               </div>
             </div>
-
             <div style="margin-top:14px">
               <label class="card-label" style="display:block;margin-bottom:8px">Household Information</label>
-              <div class="field" style="max-width:260px;margin-bottom:10px"><label>Number of Household Members</label><input name="household_no" type="number" min="0"></div>
+              <p class="subtle">Each member's Age is computed from Date of Birth. Number of Household Members counts the applicant plus the members listed.</p>
+              <div class="field" style="max-width:260px;margin:10px 0"><label>Number of Household Members</label><input name="household_no" type="number" min="0"></div>
               <div id="household-members">
                 <div class="field-grid" data-household-row>
                   <div class="field"><label>Full Name</label><input name="hh_name" type="text"></div>
                   <div class="field"><label>Relationship to Applicant</label><input name="hh_relation" type="text"></div>
-                  <div class="field"><label>Age</label><input name="hh_age" type="number" min="0"></div>
+                  <div class="field"><label>Date of Birth</label><input name="hh_dob" type="date" class="hh-dob"></div>
+                  <div class="field"><label>Age</label><input name="hh_age" type="number" min="0" class="hh-age" readonly></div>
                   <div class="field"><label>Sex</label><select name="hh_sex"><option value="">Select</option><option>Male</option><option>Female</option></select></div>
                 </div>
               </div>
@@ -129,27 +144,35 @@
             </div>
           </div>
 
+          </div>
+
+          <div class="form-step" data-form-step="2">
           <div class="form-section">
             <h4>B. Affiliated Organization / Association</h4>
+            <p class="subtle">Age 15–30: Youth Sector may apply. Age 60+: Senior Citizens Sector may apply. PWD Sector applies only if the applicant is the PWD.</p>
             <div class="field-grid">
               <div class="field"><label>9. Sector Affiliation</label>
                 <select name="sector_membership"><option value="">Select</option><option>Farmers Sector</option><option>Fisherfolk Sector</option><option>Senior Citizens Sector</option><option>PWD Sector</option><option>Women's Sector</option><option>Youth Sector</option><option>None</option><option>Other Sector</option></select>
               </div>
               <div class="field"><label>10. Name of Organization / Association (if applicable)</label><input name="organization_name"></div>
-              <div class="field"><label>Type of Organization</label>
-                <select name="organization_type"><option value="">Select</option><option>People's Organization</option><option>Cooperative</option><option>Government Organization / Office</option></select>
-              </div>
+              <div class="field"><label>Type of Organization</label><select name="organization_type"><option value="">Select</option><option>People's Organization</option><option>Cooperative</option><option>Government Organization / Office</option></select></div>
             </div>
           </div>
 
           <div class="form-section">
             <h4>C. Residency Information</h4>
             <div class="field-grid">
-              <div class="field field-full"><label>11. Current Complete Address (House No./Street, Barangay, Municipality/City, Province)</label><input name="current_address" id="current-address" placeholder="House No./Street, Barangay, Agdangan, Quezon" required></div>
-              <div class="field field-full"><label><input type="checkbox" id="same-as-current"> Permanent address same as current</label><input name="permanent_address" id="permanent-address" placeholder="Permanent address"></div>
-              <div class="field"><label>12. Length of Residency (Years)</label><input name="years_residing" type="number" min="0"></div>
-              <div class="field"><label>Length of Residency (Months)</label><input name="months_residing" type="number" min="0" max="11"></div>
-              <div class="field"><label>Date Started Residing (MM/DD/YYYY)</label><input name="date_started_residing" type="date"></div>
+              <div class="field"><label>11. House No./Street</label><input name="street" id="street" placeholder="House No./Street"></div>
+              <div class="field"><label>Barangay</label>
+                <select name="barangay" id="barangay"><option value="">Select barangay</option><option>Binagbag</option><option>Dayap</option><option>Ibabang Kinagunan</option><option>Ilayang Kinagunan</option><option>Kanlurang Calutan</option><option>Kanlurang Maligaya</option><option>Poblacion I</option><option>Poblacion II</option><option>Salvacion</option><option>Silangang Calutan</option><option>Silangang Maligaya</option><option>Sildora</option></select>
+              </div>
+              <div class="field"><label>Municipality/City</label><input name="municipality" id="municipality" value="Agdangan"></div>
+              <div class="field"><label>Province</label><input name="province" id="province" value="Quezon"></div>
+              <div class="field field-full"><label>Current Complete Address (auto-combined, editable)</label><input name="current_address" id="current-address" placeholder="House No./Street, Barangay, Agdangan, Quezon" required></div>
+              <div class="field field-full"><label>Permanent Address</label><input name="permanent_address" id="permanent-address" placeholder="Same as current or specify"></div>
+              <div class="field"><label>12. Date Started Residing (if known)</label><input name="date_started_residing" id="date_started_residing" type="date"></div>
+              <div class="field"><label>Length of Residency (Years, auto)</label><input name="years_residing" type="number" min="0" readonly></div>
+              <div class="field"><label>Length of Residency (Months, auto)</label><input name="months_residing" type="number" min="0" max="11" readonly></div>
               <div class="field"><label>13. Previous Residence / Old Address</label><input name="previous_address"></div>
               <div class="field"><label>14. Current Residence Status</label>
                 <select name="residency_status"><option value="">Select</option><option>Currently residing at registered address</option><option>Registered in another municipality/city but currently residing here</option><option>Other</option></select>
@@ -157,7 +180,7 @@
               <div class="field"><label>15. Housing Ownership Classification</label>
                 <select name="housing_ownership"><option value="">Select</option><option>Owner (House and Lot)</option><option>Owner (House only, lot rented/borrowed)</option><option>Renter / Lessee</option><option>Informal Settler (No legal ownership)</option><option>Living with Relatives (No rent)</option><option>Other</option></select>
               </div>
-              <div class="field"><label>16. Residency Classification</label>
+              <div class="field"><label>16. Residency Classification (auto)</label>
                 <select name="residency_classification"><option value="">Select</option><option>Resident (Living in the barangay for 6 months or more)</option><option>Migrant / Temporary Resident (Living in the barangay for 1 month up to 6 months)</option><option>Transient (Staying in the barangay for less than 1 month)</option></select>
               </div>
               <div class="field"><label>17. Proof of Residency Submitted</label>
@@ -170,6 +193,9 @@
             </div>
           </div>
 
+          </div>
+
+          <div class="form-step" data-form-step="3">
           <div class="form-section">
             <h4>D. Social Services &amp; Education</h4>
             <div class="field-grid">
@@ -177,47 +203,53 @@
               <div class="field"><label>PhilHealth Category</label><select name="philhealth_category"><option value="">Select</option><option>Member</option><option>Dependent</option><option>Indigent</option><option>Sponsored</option><option>None</option></select></div>
             </div>
             <div class="field-grid" style="margin-top:10px">
-              <div class="field"><label>18. PWD in Household?</label><select name="pwd" id="pwd-select"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
-              <div class="field"><label>PWD ID Number (if registered)</label><input name="pwd_id_no"></div>
-              <div class="field"><label>Name of PWD Household Member</label><input name="pwd_member_name"></div>
-              <div class="field"><label>PWD Registration Status</label><select name="pwd_registration"><option value="">Select</option><option>Registered PWD</option><option>Not Yet Registered</option></select></div>
+              <div class="field"><label>18. Is there a PWD in the household?</label><select name="pwd" id="pwd-select"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
             </div>
-            <div class="field" style="margin-top:10px"><label>Type of Disability (Check all that apply)</label>
-              <div class="check-grid">
-                <label><input type="checkbox" name="disability_types" value="Physical Disability"> Physical Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Visual Disability"> Visual Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Hearing Disability"> Hearing Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Speech and Language Disability"> Speech and Language Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Intellectual Disability"> Intellectual Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Learning Disability"> Learning Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Mental / Psychosocial Disability"> Mental / Psychosocial Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Orthopedic Disability"> Orthopedic Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Autism Spectrum Disorder"> Autism Spectrum Disorder</label>
-                <label><input type="checkbox" name="disability_types" value="Chronic Illness / Disability"> Chronic Illness / Disability</label>
-                <label><input type="checkbox" name="disability_types" value="Multiple Disabilities"> Multiple Disabilities</label>
-                <label><input type="checkbox" name="disability_types" value="Other Disability"> Other Disability</label>
+            <div id="pwd-details" style="display:none;margin-top:10px">
+              <div class="field-grid">
+                <div class="field"><label>PWD ID Number (if registered)</label><input name="pwd_id_no"></div>
+                <div class="field"><label>Name of PWD Household Member</label><input name="pwd_member_name"></div>
+                <div class="field"><label>PWD Registration Status</label><select name="pwd_registration"><option value="">Select</option><option>Registered PWD</option><option>Not Yet Registered</option></select></div>
+              </div>
+              <div class="field" style="margin-top:10px"><label>Type of Disability (Check all that apply)</label>
+                <div class="check-grid">
+                  <label><input type="checkbox" name="disability_types" value="Physical Disability"> Physical Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Visual Disability"> Visual Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Hearing Disability"> Hearing Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Speech and Language Disability"> Speech and Language Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Intellectual Disability"> Intellectual Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Learning Disability"> Learning Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Mental / Psychosocial Disability"> Mental / Psychosocial Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Orthopedic Disability"> Orthopedic Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Autism Spectrum Disorder"> Autism Spectrum Disorder</label>
+                  <label><input type="checkbox" name="disability_types" value="Chronic Illness / Disability"> Chronic Illness / Disability</label>
+                  <label><input type="checkbox" name="disability_types" value="Multiple Disabilities"> Multiple Disabilities</label>
+                  <label><input type="checkbox" name="disability_types" value="Other Disability"> Other Disability</label>
+                </div>
               </div>
             </div>
 
-            <div class="field-grid" style="margin-top:12px">
-              <div class="field"><label>19. Senior Citizen Membership</label>
-                <select name="senior_citizen" id="senior-select"><option value="">Select</option><option>Member (60 years old and above, registered with OSCA)</option><option>Non-Member</option></select>
+            <div id="senior-wrap" style="display:none;margin-top:12px">
+              <div class="field-grid">
+                <div class="field"><label>19. Senior Citizen Membership</label><select name="senior_citizen" id="senior-select"><option value="">Select</option><option>Member (60 years old and above, registered with OSCA)</option><option>Non-Member</option></select></div>
+                <div class="field"><label>Senior Citizen ID No.</label><input name="senior_id_no"></div>
               </div>
-              <div class="field"><label>Senior Citizen ID No.</label><input name="senior_id_no"></div>
-            </div>
-            <div class="field" id="senior-pension-wrap" style="margin-top:8px"><label>If NON-MEMBER, indicate reason/current pension or benefit status (Check all that apply)</label>
-              <div class="check-grid">
-                <label><input type="checkbox" name="senior_pension_source" value="Senior Citizen Social Pension"> Senior Citizen Social Pension</label>
-                <label><input type="checkbox" name="senior_pension_source" value="SSS Pension"> SSS Pension</label>
-                <label><input type="checkbox" name="senior_pension_source" value="GSIS Pension"> GSIS Pension</label>
-                <label><input type="checkbox" name="senior_pension_source" value="PVAO Pension"> PVAO Pension</label>
-                <label><input type="checkbox" name="senior_pension_source" value="Survivor Pension"> Survivor Pension</label>
-                <label><input type="checkbox" name="senior_pension_source" value="Others"> Others</label>
+              <div class="field" style="margin-top:8px"><label>If NON-MEMBER, indicate reason/current pension or benefit status</label>
+                <div class="check-grid">
+                  <label><input type="checkbox" name="senior_pension_source" value="Senior Citizen Social Pension"> Senior Citizen Social Pension</label>
+                  <label><input type="checkbox" name="senior_pension_source" value="SSS Pension"> SSS Pension</label>
+                  <label><input type="checkbox" name="senior_pension_source" value="GSIS Pension"> GSIS Pension</label>
+                  <label><input type="checkbox" name="senior_pension_source" value="PVAO Pension"> PVAO Pension</label>
+                  <label><input type="checkbox" name="senior_pension_source" value="Survivor Pension"> Survivor Pension</label>
+                  <label><input type="checkbox" name="senior_pension_source" value="Others"> Others</label>
+                </div>
               </div>
             </div>
 
             <div class="field-grid" style="margin-top:12px">
               <div class="field"><label>20. Solo Parent Status</label><select name="solo_parent"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
+            </div>
+            <div id="solo-parent-details" style="display:none" class="field-grid">
               <div class="field"><label>Solo Parent Registration</label><select name="solo_parent_registered"><option value="">Select</option><option>Registered Solo Parent</option><option>Not Yet Registered</option></select></div>
               <div class="field"><label>Solo Parent ID No.</label><input name="solo_parent_id_no"></div>
             </div>
@@ -241,18 +273,18 @@
             </div>
 
             <div class="field" style="margin-top:12px"><label>21-A. Services Already Received (declare last received date)</label>
-              <p class="subtle">For staff use: next eligible date is computed by the system from date last received and service interval rules.</p>
+              <p class="subtle">"Date Last Received" is required only for services marked Yes. Next eligible date is computed by the system.</p>
               <div class="field-grid">
-                <div class="field"><label>AICS – Medical Assistance (Date Last Received)</label><input type="date" name="svc_aics_medical_date"><input type="text" name="svc_aics_medical_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>AICS – Burial Assistance</label><input type="date" name="svc_aics_burial_date"><input type="text" name="svc_aics_burial_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>AICS – Transportation Assistance</label><input type="date" name="svc_aics_transport_date"><input type="text" name="svc_aics_transport_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>AICS – Food Assistance</label><input type="date" name="svc_aics_food_date"><input type="text" name="svc_aics_food_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>AICS – Educational Assistance</label><input type="date" name="svc_aics_educ_date"><input type="text" name="svc_aics_educ_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>Libreng Gamot (Lingap sa Masa)</label><input type="date" name="svc_medicine_date"><input type="text" name="svc_medicine_source" placeholder="Office / Source" style="margin-top:6px"></div>
-                <div class="field"><label>LGU Burial Assistance</label><input type="date" name="svc_lgu_burial_date"><input type="text" name="svc_lgu_burial_source" placeholder="Office / Source / Deceased relative" style="margin-top:6px"></div>
-                <div class="field"><label>Turok sa Alaga (Anti-Rabies)</label><input type="date" name="svc_antirabies_date"><input type="text" name="svc_antirabies_source" placeholder="Office / Source / Animal" style="margin-top:6px"></div>
-                <div class="field"><label>Seeds / Fertilizer Assistance</label><input type="date" name="svc_seeds_date"><input type="text" name="svc_seeds_source" placeholder="Office / Source / Season" style="margin-top:6px"></div>
-                <div class="field"><label>Relief Goods (Disaster / Calamity)</label><input type="date" name="svc_relief_date"><input type="text" name="svc_relief_source" placeholder="Office / Source / Disaster" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Medical Assistance</label><select name="svc_aics_medical_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_medical_date" style="margin-top:6px"><input type="text" name="svc_aics_medical_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Burial Assistance</label><select name="svc_aics_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_burial_date" style="margin-top:6px"><input type="text" name="svc_aics_burial_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Transportation Assistance</label><select name="svc_aics_transport_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_transport_date" style="margin-top:6px"><input type="text" name="svc_aics_transport_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Food Assistance</label><select name="svc_aics_food_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_food_date" style="margin-top:6px"><input type="text" name="svc_aics_food_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Educational Assistance</label><select name="svc_aics_educ_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_educ_date" style="margin-top:6px"><input type="text" name="svc_aics_educ_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>Libreng Gamot (Lingap sa Masa)</label><select name="svc_medicine_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_medicine_date" style="margin-top:6px"><input type="text" name="svc_medicine_source" placeholder="Office / Source" style="margin-top:6px"></div>
+                <div class="field"><label>LGU Burial Assistance</label><select name="svc_lgu_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_lgu_burial_date" style="margin-top:6px"><input type="text" name="svc_lgu_burial_source" placeholder="Office / Source / Deceased relative" style="margin-top:6px"></div>
+                <div class="field"><label>Turok sa Alaga (Anti-Rabies)</label><select name="svc_antirabies_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_antirabies_date" style="margin-top:6px"><input type="text" name="svc_antirabies_source" placeholder="Office / Source / Animal" style="margin-top:6px"></div>
+                <div class="field"><label>Seeds / Fertilizer Assistance</label><select name="svc_seeds_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_seeds_date" style="margin-top:6px"><input type="text" name="svc_seeds_source" placeholder="Office / Source / Season" style="margin-top:6px"></div>
+                <div class="field"><label>Relief Goods (Disaster / Calamity)</label><select name="svc_relief_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_relief_date" style="margin-top:6px"><input type="text" name="svc_relief_source" placeholder="Office / Source / Disaster" style="margin-top:6px"></div>
               </div>
             </div>
 
@@ -261,6 +293,8 @@
                 <select name="educational_attainment"><option value="">Select</option><option>Elementary</option><option>Junior High School</option><option>Senior High School</option><option>College</option><option>Vocational / Technical</option><option>Postgraduate</option><option>No Formal Education</option><option>Other</option></select>
               </div>
               <div class="field"><label>23. Current Enrollment Status</label><select name="enrolled"><option value="">Select</option><option>Not Enrolled</option><option>Enrolled</option></select></div>
+            </div>
+            <div id="enrollment-details" style="display:none" class="field-grid">
               <div class="field"><label>Current Grade/Year Level</label><input name="grade_year_level" placeholder="Kindergarten / Grade / Year level"></div>
               <div class="field"><label>24. School Name</label><input name="school_name"></div>
               <div class="field"><label>25. School Location</label><input name="school_location"></div>
@@ -268,16 +302,20 @@
             </div>
           </div>
 
-          <div class="form-section">
+          </div>
+
+          <div class="form-step" data-form-step="4">
+          <div class="form-section" id="employment-wrap">
             <h4>E. Livelihood, Employment &amp; Agriculture</h4>
             <div class="field-grid">
               <div class="field"><label>27. Current Employment Status</label>
                 <select name="employment_status" id="employment-status"><option value="">Select</option><option>Employed</option><option>Self-employed</option><option>Unemployed</option><option>Freelance Worker</option><option>Student</option><option>Retired</option></select>
               </div>
-              <div class="field"><label>Primary Occupation / Livelihood</label>
+              <div class="field" id="retired-from-wrap" style="display:none"><label>Retired from</label><select name="retired_from"><option value="">Select</option><option>AFP</option><option>PNP</option><option>BFP</option><option>BJMP</option><option>DepEd</option><option>Other Government</option><option>Private</option><option>Other</option></select></div>
+              <div class="field" id="occupation-wrap"><label>Primary Occupation / Livelihood</label>
                 <select name="occupation"><option value="">Select</option><option>Farmer</option><option>Fisherfolk</option><option>Government Employee</option><option>Private Employee</option><option>Business Owner</option><option>Skilled Worker (e.g., carpenter, electrician, welder)</option><option>Household Work (e.g., kasambahay, housekeeper)</option><option>Informal Worker</option><option>Vendor</option><option>Driver</option><option>Freelancer</option><option>Service Provider</option><option>Other</option></select>
               </div>
-              <div class="field"><label id="workplace-label">28. Place of Work / Business</label><input name="workplace" placeholder="Employer / Place of Work / Business"></div>
+              <div class="field" id="workplace-wrap"><label id="workplace-label">28. Place of Work / Business</label><input name="workplace" placeholder="Employer / Place of Work / Business"></div>
               <div class="field"><label>29. Monthly Income</label>
                 <select name="monthly_income" id="monthly-income"><option value="">Select</option><option>Below ₱10,000</option><option>₱10,000 – ₱20,000</option><option>₱20,001 – ₱40,000</option><option>₱40,001 – ₱75,000</option><option>₱75,001 – ₱130,000</option><option>Above ₱130,000</option><option>No Income</option></select>
               </div>
@@ -305,20 +343,37 @@
             <div class="field-grid">
               <div class="field"><label>30. Blood Type</label><select name="blood_type"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option><option>Unknown</option></select></div>
               <div class="field"><label>31. Disability / Functional Difficulties</label>
-                <select name="functional_difficulty"><option value="">No</option><option>Yes - Seeing, even when wearing glasses</option><option>Yes - Hearing, even when using a hearing aid</option><option>Yes - Walking or climbing steps</option><option>Yes - Remembering or concentrating</option><option>Yes - Communicating</option><option>Yes - Performing self-care</option><option>Yes - Other</option><option>Prefer not to answer</option></select>
+                <select name="functional_difficulty_has"><option value="">Select</option><option>No</option><option>Yes</option><option>Prefer not to answer</option></select>
               </div>
             </div>
-            <div class="field-grid" style="margin-top:10px">
-              <div class="field"><label>32. Pregnancy Status</label><select name="pregnancy_status" id="pregnancy-status"><option value="">Select</option><option>Not Pregnant</option><option>Pregnant</option></select></div>
-              <div class="field"><label>Age (if pregnant)</label><input name="pregnancy_age" id="pregnancy-age" type="number" min="10" max="60"></div>
-              <div class="field"><label>Pregnancy Category (auto-determined by age)</label>
-                <select name="pregnancy_category" id="pregnancy-category"><option value="">Select</option><option>Teenage Pregnancy</option><option>Normal / Low-Risk Pregnancy</option><option>High-Risk Pregnancy</option></select>
+            <div id="functional-difficulty-details" style="display:none;margin-top:10px" class="field">
+              <label>If Yes, specify (check all that apply)</label>
+              <div class="check-grid">
+                <label><input type="checkbox" name="functional_difficulty" value="Seeing, even when wearing glasses"> Seeing, even when wearing glasses</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Hearing, even when using a hearing aid"> Hearing, even when using a hearing aid</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Walking or climbing steps"> Walking or climbing steps</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Remembering or concentrating"> Remembering or concentrating</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Communicating"> Communicating</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Performing self-care"> Performing self-care</label>
+                <label><input type="checkbox" name="functional_difficulty" value="Other"> Other</label>
               </div>
-              <div class="field"><label>Lactating Status</label><select name="lactating_status"><option value="">Select</option><option>Yes</option><option>No</option><option>Not Applicable</option><option>Prefer not to answer</option></select></div>
-              <div class="field"><label>LMP</label><input name="lmp" type="date"></div>
-              <div class="field"><label>EDC</label><input name="edc" type="date"></div>
-              <div class="field"><label>Prenatal Checkups</label><input name="prenatal_checkups" placeholder="Count / notes"></div>
             </div>
+
+            <div id="pregnancy-wrap" style="display:none;margin-top:12px">
+              <h5 style="margin:0 0 8px;color:#18492d">32. Maternal Health Information</h5>
+              <div class="field-grid">
+                <div class="field"><label>Pregnancy Status</label><select name="pregnancy_status" id="pregnancy-status"><option value="">Select</option><option>Not Pregnant</option><option>Pregnant</option></select></div>
+                <div class="field"><label>Age (if pregnant, auto)</label><input name="pregnancy_age" id="pregnancy-age" type="number" min="10" max="60" readonly></div>
+                <div class="field" id="pregnancy-category-wrap"><label>Pregnancy Category (auto by age; health worker may assess risk)</label>
+                  <select name="pregnancy_category" id="pregnancy-category"><option value="">Select</option><option>Teenage Pregnancy</option><option>Normal / Low-Risk Pregnancy</option><option>High-Risk Pregnancy</option></select>
+                </div>
+                <div class="field"><label>Lactating Status</label><select name="lactating_status"><option value="">Select</option><option>Yes</option><option>No</option><option>Not Applicable</option><option>Prefer not to answer</option></select></div>
+                <div class="field"><label>LMP</label><input name="lmp" type="date"></div>
+                <div class="field"><label>EDC</label><input name="edc" type="date"></div>
+                <div class="field"><label>Prenatal Checkups</label><input name="prenatal_checkups" placeholder="Count / notes"></div>
+              </div>
+            </div>
+
             <div class="field-grid" style="margin-top:10px">
               <div class="field"><label>33. Nutrition Assessment Status</label>
                 <select name="nutrition_status"><option value="">Select</option><option>Normal Nutritional Status</option><option>Underweight</option><option>Wasting</option><option>Stunting</option><option>Overweight</option><option>Obesity</option><option>At Risk of Malnutrition</option><option>Other</option></select>
@@ -329,13 +384,17 @@
             </div>
           </div>
 
+          </div>
+
+          <div class="form-step" data-form-step="5">
           <div class="form-section">
             <h4>G. Disaster &amp; Emergency / MDRRM</h4>
             <div class="field-grid">
               <div class="field"><label>34. Do you require assistance during disasters or emergencies?</label><select name="disaster_assistance_needed"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
               <div class="field"><label>Is there an evacuation center accessible to your community?</label><select name="evacuation_accessible"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
             </div>
-            <div class="field" style="margin-top:10px"><label>Type of assistance needed (Check all that apply)</label>
+            <div id="disaster-assistance-details" style="display:none;margin-top:10px" class="field">
+              <label>Type of assistance needed (Check all that apply)</label>
               <div class="check-grid">
                 <label><input type="checkbox" name="disaster_assistance" value="Mobility Assistance"> Mobility Assistance</label>
                 <label><input type="checkbox" name="disaster_assistance" value="Transportation Assistance"> Transportation Assistance</label>
@@ -352,11 +411,11 @@
             </div>
             <div class="field" style="margin-top:10px"><label>35. Special Evacuation Assistance Requirement</label>
               <div class="check-grid">
-                <label><input type="checkbox" name="special_evacuation" value="Women"> Women</label>
+                <label data-female-only><input type="checkbox" name="special_evacuation" value="Women"> Women</label>
                 <label><input type="checkbox" name="special_evacuation" value="Child / Children"> Child / Children</label>
                 <label><input type="checkbox" name="special_evacuation" value="Senior Citizen"> Senior Citizen</label>
                 <label><input type="checkbox" name="special_evacuation" value="PWD"> PWD</label>
-                <label><input type="checkbox" name="special_evacuation" value="Pregnant Woman"> Pregnant Woman</label>
+                <label data-female-only><input type="checkbox" name="special_evacuation" value="Pregnant Woman"> Pregnant Woman</label>
                 <label><input type="checkbox" name="special_evacuation" value="Person with Medical Condition"> Person with Medical Condition</label>
                 <label><input type="checkbox" name="special_evacuation" value="None"> None</label>
                 <label><input type="checkbox" name="special_evacuation" value="Other"> Other</label>
@@ -392,16 +451,17 @@
             </div>
           </div>
 
+          </div>
+
+          <div class="form-step" data-form-step="6">
           <div class="form-section">
             <h4>I. Verification &amp; Municipal ID Registration</h4>
             <div class="field-grid">
               <div class="field"><label>Existing Valid Government ID</label>
                 <select name="gov_id_type"><option value="">Select</option><option>PhilSys National ID</option><option>ePhilID</option><option>Digital National ID</option><option>Passport</option><option>Driver's License</option><option>UMID</option><option>Postal ID</option><option>PRC ID</option><option>Senior Citizen ID</option><option>PWD ID</option><option>PhilHealth ID</option><option>Voter's Certification / Other Election ID</option><option>Other Government-Issued ID</option><option>None</option></select>
               </div>
-              <div class="field"><label>ID Number</label><input name="gov_id_number"></div>
-              <div class="field"><label>Verification Result</label>
-                <select name="verification_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>For Correction</option><option>For Further Validation</option><option>Rejected</option></select>
-              </div>
+              <div class="field" id="gov-id-number-wrap"><label>ID Number</label><input name="gov_id_number"></div>
+              <div class="field"><label>Verification Result</label><select name="verification_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>For Correction</option><option>For Further Validation</option><option>Rejected</option></select></div>
               <div class="field"><label>Reason / Remarks</label><input name="remarks"></div>
               <div class="field"><label>Verified By (Name)</label><input name="verified_by_name"></div>
               <div class="field"><label>Position</label><input name="verified_by_position"></div>
@@ -409,16 +469,21 @@
               <div class="field"><label>Municipal ID Number</label><input name="municipal_id_no" placeholder="To be assigned by LGU"></div>
               <div class="field"><label>Registration Date (MM/DD/YYYY)</label><input name="registration_date" type="date"></div>
               <div class="field"><label>Registration / Service Reference Number</label><input name="registration_reference_no"></div>
-              <div class="field"><label>Registration Status</label>
-                <select name="registration_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>Approved</option><option>Released</option></select>
-              </div>
+              <div class="field"><label>Registration Status</label><select name="registration_status"><option value="Pending Verification">Pending Verification</option><option>Verified</option><option>Approved</option><option>Released</option></select></div>
             </div>
-            <p class="subtle" style="margin-top:10px">Municipal ID layout will follow the agreed LGU design (print view to be enabled after DB connection).</p>
           </div>
 
-          <div class="form-actions" style="margin-top:18px">
-            <button type="submit" class="button button-primary">Save Resident Record</button>
-            <button type="button" class="button button-muted" onclick="document.getElementById('resident-modal').classList.add('hidden');document.body.classList.remove('modal-open')">Cancel</button>
+          </div>
+
+          <div class="wizard-actions">
+            <div class="left">
+              <button type="button" class="button button-muted" id="wizard-prev" style="display:none">Back</button>
+            </div>
+            <div class="right">
+              <button type="button" class="button button-muted" onclick="document.getElementById('resident-modal').classList.add('hidden');document.body.classList.remove('modal-open')">Cancel</button>
+              <button type="button" class="button button-primary" id="wizard-next">Next</button>
+              <button type="submit" class="button button-primary" id="wizard-submit" style="display:none">Save Resident Record</button>
+            </div>
           </div>
         </form>
       </div>

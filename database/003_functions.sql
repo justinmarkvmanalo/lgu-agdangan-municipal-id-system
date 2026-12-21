@@ -218,10 +218,11 @@ begin
   -- household members (replace set)
   delete from public.household_members where resident_id = v_id;
   if jsonb_typeof(v_payload->'household_members') = 'array' then
-    insert into public.household_members (resident_id, full_name, relation, age, sex)
+    insert into public.household_members (resident_id, full_name, relation, date_of_birth, age, sex)
     select v_id,
       m->>'full_name',
       nullif(m->>'relation',''),
+      nullif(m->>'date_of_birth','')::date,
       nullif(m->>'age','')::int,
       nullif(m->>'sex','')
     from jsonb_array_elements(v_payload->'household_members') m
