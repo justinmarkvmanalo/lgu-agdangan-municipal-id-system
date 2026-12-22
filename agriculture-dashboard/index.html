@@ -20,24 +20,32 @@
     <section class="dashboard-header"><div class="dashboard-title"><p class="section-label">Agriculture (Read-Only Master Records)</p><h2 id="welcome-name">Welcome, Agriculture Office</h2><p id="welcome-meta">View qualified farmers/fisherfolk and mark seeds/fertilizer distribution.</p></div><div class="dashboard-meta"><strong class="badge">Agriculture</strong></div></section>
     <section class="stats-grid">
       <article class="stat-card"><span class="stat-label">Total Residents</span><strong id="stat-total-residents">0</strong></article>
-      <article class="stat-card"><span class="stat-label">Eligible for Service</span><strong id="stat-eligible">0</strong></article>
-      <article class="stat-card"><span class="stat-label">Not Yet Eligible</span><strong id="stat-not-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Farmers / Fisherfolk</span><strong id="stat-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">With Agri Service</span><strong id="stat-not-eligible">0</strong></article>
       <article class="stat-card"><span class="stat-label">Matches</span><strong id="report-count">0</strong></article>
     </section>
+    <div class="status-banner" id="dept-status" style="display:none"></div>
     <section class="dashboard-grid">
       <article class="dashboard-card dashboard-card-wide"><p class="card-label">Service Filter</p><h3>Seeds / Fertilizer Eligibility</h3>
         <form id="report-filter-form" class="auth-form"><div class="field-grid">
-          <div class="field"><label>Service</label><select name="service_type"><option>Seeds/Fertilizer Assistance</option></select></div>
+          <div class="field"><label>Service</label><select name="service_type"><option value="seeds_fertilizer">Seeds/Fertilizer Assistance</option></select></div>
           <div class="field"><label>Barangay</label><input name="barangay" placeholder="All"></div>
-          <div class="field"><label>Sector</label><select name="sector"><option value="">All</option><option>Farmers Sector</option><option>Fisherfolk Sector</option></select></div>
-          <div class="field"><label>Verification Status</label><select name="verification_status"><option value="">All</option><option>Verified</option><option>Pending Verification</option></select></div>
+          <div class="field"><label>Sector</label><select name="sector"><option value="">All</option><option value="Farmers">Farmers Sector / Farmer</option><option value="Fisherfolk">Fisherfolk Sector / Fisherfolk</option></select></div>
+          <div class="field"><label>Verification Status</label><select name="verification_status"><option value="">All</option><option>Verified</option><option>Pending Verification</option><option>For Correction</option><option>For Further Validation</option></select></div>
         </div><div class="form-actions"><button type="submit" class="button button-primary">Filter List</button></div></form>
         <p class="muted" style="margin-top:10px">Rule: Seeds/Fertilizer assistance is once per season (configurable in Admin Settings).</p>
       </article>
-      <article class="dashboard-card dashboard-card-wide"><p class="card-label">Qualified / Eligible Residents</p><h3>Resident List (Read-Only)</h3><div id="dept-residents-table"><p class="empty-state">No records loaded.</p></div></article>
+      <article class="dashboard-card dashboard-card-wide"><p class="card-label">Agriculture Records</p><h3>Resident List (Agriculture / Livelihood Data Only)</h3><div id="dept-residents-table"><p class="empty-state">No records loaded.</p></div></article>
     </section>
   </main>
-  <div class="admin-request-modal hidden" id="mark-modal"><div class="admin-request-modal-backdrop" onclick="closeMarkModal()"></div><section class="admin-request-modal-dialog" role="dialog" aria-modal="true"><header class="admin-request-modal-header"><div><p class="card-label">Agriculture Service</p><h3 id="mark-modal-title">Mark Assistance Distribution</h3></div><button type="button" class="button button-muted" onclick="closeMarkModal()">Close</button></header><div class="admin-request-modal-content"><form class="auth-form"><input type="hidden" id="mark-resident-id"><div class="field-grid"><div class="field"><label>Service</label><select name="service_type"><option>Seeds/Fertilizer Assistance</option></select></div><div class="field"><label>Status</label><select name="status"><option value="received">Received</option><option value="not_yet_received">Not Yet Received</option></select></div><div class="field"><label>Date Received</label><input type="date" name="service_date"></div><div class="field"><label>Season / Item / Remarks</label><input name="remarks" placeholder="e.g., Dry Season 2026 - Seeds"></div></div><div class="form-actions"><button type="button" class="button button-primary" onclick="alert('Preview mode: connect Supabase to save. This will create a service transaction + audit log.');closeMarkModal();">Save Status</button></div></form></div></section></div>
+  <div class="admin-request-modal hidden" id="detail-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeDetailModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header"><div><p class="card-label">Agriculture Record</p><h3 id="detail-modal-title">Agriculture &amp; Livelihood Details</h3></div><button type="button" class="button button-muted" onclick="closeDetailModal()">Close</button></header>
+      <div class="admin-request-modal-content" id="detail-modal-body"></div>
+    </section>
+  </div>
+  <div class="admin-request-modal hidden" id="mark-modal"><div class="admin-request-modal-backdrop" onclick="closeMarkModal()"></div><section class="admin-request-modal-dialog" role="dialog" aria-modal="true"><header class="admin-request-modal-header"><div><p class="card-label">Agriculture Service</p><h3 id="mark-modal-title">Mark Assistance Distribution</h3></div><button type="button" class="button button-muted" onclick="closeMarkModal()">Close</button></header><div class="admin-request-modal-content"><div class="status-banner" id="mark-eligibility-banner" style="display:none"></div><form class="auth-form" id="mark-form"><input type="hidden" id="mark-resident-id" name="resident_id"><div class="field-grid"><div class="field"><label>Service</label><select name="service_code" id="mark-service-code"><option value="seeds_fertilizer">Seeds/Fertilizer Assistance</option></select></div><div class="field"><label>Status</label><select name="status"><option value="received">Received</option><option value="not_yet_received">Not Yet Received</option></select></div><div class="field"><label>Date Received</label><input type="date" name="service_date" id="mark-service-date"></div><div class="field" id="mark-season-wrap"><label>Season</label><input name="season" placeholder="e.g., Dry Season 2026"></div><div class="field field-full"><label>Item / Remarks</label><input name="remarks" placeholder="e.g., Rice seeds, urea fertilizer"></div></div><div class="form-actions"><button type="submit" class="button button-primary">Save Assistance Record</button></div></form></div></section></div>
   <script src="/assets/vendor/supabase-js-2.js"></script><script src="/assets/js/supabase-config.js"></script><script src="/assets/js/app.js"></script>
 </body>
 </html>

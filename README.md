@@ -22,7 +22,7 @@ After adding env vars, redeploy.
 - `database/` - Supabase SQL schema/RLS/functions/seed
 
 ## Supabase setup
-1. Run `database/001_schema.sql` to `007_id_cards.sql` in Supabase SQL Editor (in order).
+1. Run `database/001_schema.sql` to `009_fixes_and_features.sql` in Supabase SQL Editor (in order).
 2. Create Auth users (Mayor/departments).
 3. Insert matching rows in `public.profiles` with each Auth user's UUID + role.
 4. See `database/SECURE_SUPABASE_SETUP.md`.

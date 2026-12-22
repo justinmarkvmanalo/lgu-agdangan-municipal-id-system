@@ -14,7 +14,8 @@
     .form-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .form-section h4 { margin: 0 0 10px; font-size: 14px; color: #18492d; text-transform: uppercase; letter-spacing: .04em; }
     .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 14px; }
-    .check-grid label, .radio-row label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+    .check-grid label, .radio-row label, .checkbox-inline { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .check-grid input[type="checkbox"], .radio-row input[type="radio"], .checkbox-inline input[type="checkbox"] { width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex: 0 0 18px; margin: 2px 0 0; padding: 0; }
     .radio-row { display: flex; flex-wrap: wrap; gap: 10px 18px; }
     .subtle { font-size: 12px; color: #5f6f63; margin: 6px 0 0; }
     .household-row { border: 1px solid #dbe5d8; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fbfdf9; }
@@ -73,13 +74,39 @@
         <p class="card-label">Resident Encoding</p>
         <h3>Household Information and Municipal ID Registration Form</h3>
         <p class="empty-state">Mayor's Office is the sole encoding account. All fields follow the official MUN-ID form.</p>
-        <button type="button" class="button button-primary" id="open-resident-form" onclick="document.getElementById('resident-modal').classList.remove('hidden');document.body.classList.add('modal-open')">Encode New Resident</button>
-        <button type="button" class="button button-muted" id="open-id-cards" onclick="openIdCards()">View/Print Verified ID Cards</button>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+          <button type="button" class="button button-primary" id="open-resident-form">Encode New Resident</button>
+          <button type="button" class="button button-muted" id="open-id-cards" onclick="openIdCards()">View/Print Verified ID Cards</button>
+          <button type="button" class="button button-muted" id="open-households-browser">Browse Household Groups</button>
+          <button type="button" class="button button-muted" id="open-audit-log">View Audit Log</button>
+        </div>
       </article>
 
       <article class="dashboard-card dashboard-card-wide">
         <p class="card-label">Centralized Resident Records</p>
-        <h3>Resident Registry (All Departments)</h3>
+        <h3>Resident Registry (Super Admin — All Departments)</h3>
+        <form id="mayor-filter-form" class="table-toolbar">
+          <div class="field"><label>Search Name / ID / Household</label><input name="search" id="mayor-search" placeholder="Name, AGD-..., HH-..."></div>
+          <div class="field"><label>Barangay</label><input name="barangay" id="mayor-filter-barangay" placeholder="All barangays"></div>
+          <div class="field"><label>Verification Status</label>
+            <select name="verification_status" id="mayor-filter-verification">
+              <option value="">All</option>
+              <option>Pending Verification</option>
+              <option>Verified</option>
+              <option>For Correction</option>
+              <option>For Further Validation</option>
+              <option>Rejected</option>
+            </select>
+          </div>
+          <div class="field"><label>Flags</label>
+            <select name="flag_filter" id="mayor-filter-flag">
+              <option value="">All Records</option>
+              <option value="duplicates">Possible Duplicates Only</option>
+              <option value="solo">Solo Households Only</option>
+            </select>
+          </div>
+          <button type="submit" class="button button-primary">Filter</button>
+        </form>
         <div id="mayor-residents-table"><p class="empty-state">No resident records loaded yet.</p></div>
       </article>
     </section>
@@ -131,16 +158,26 @@
                 <select name="religion" id="religion-select"><option value="">Select</option><option>Roman Catholic</option><option>Protestant</option><option>Iglesia ni Cristo (INC)</option><option>United Church of Christ in the Philippines (UCCP)</option><option>Evangelical / Born Again Christian</option><option>Jehovah's Witnesses</option><option>Islam</option><option>Other</option></select>
                 <input type="text" name="religion_other" id="religion-other" placeholder="Specify religion" style="display:none;margin-top:8px">
               </div>
-              <div class="field"><label>8. Civil Status</label>
+              <div class="field" id="civil-status-wrap"><label>8. Civil Status</label>
                 <select name="civil_status"><option value="">Select</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option><option>Divorced</option><option>Live-in/Cohabiting</option><option>Other</option></select>
               </div>
+              <div class="field" id="civil-status-note" style="display:none"><label>8. Civil Status</label><p class="subtle" style="margin:8px 0">Not applicable for children under 15 (recorded as Single).</p></div>
+            </div>
+            <div id="duplicate-warning-box" class="duplicate-alert" style="display:none"></div>
+            <div id="duplicate-confirm-wrap" style="display:none;margin:8px 0">
+              <label class="checkbox-inline"><input type="checkbox" id="allow-duplicate-checkbox" name="allow_duplicate" value="true"> <span>I reviewed the matching record(s) above. Save anyway and <strong>flag this entry as a possible duplicate</strong>.</span></label>
             </div>
             <div style="margin-top:14px">
               <label class="card-label" style="display:block;margin-bottom:8px">Household Information</label>
-              <p class="subtle">Each member's Age is computed from Date of Birth. Number of Household Members counts the applicant plus the members listed.</p>
-              <div class="field" style="max-width:260px;margin:10px 0"><label>Number of Household Members (including applicant)</label><input name="household_no" id="household_no" type="number" min="1" value="1"></div>
-              <p class="subtle" id="household-count-note">Household member rows below should match this count (excluding applicant).</p>
+              <p class="subtle">If the applicant is the <strong>only one in the family / living alone</strong>, check the box below (Household No. = 1, applicant is Head of Household). Otherwise, enter total members including the applicant.</p>
               <div class="field-grid" style="margin:10px 0;padding:12px;border:1px solid #dbe5d8;border-radius:12px;background:#fbfdf9">
+                <div class="field field-full">
+                  <label class="checkbox-inline"><input type="checkbox" id="is-solo-household" name="is_solo_household" checked> <span><strong>Solo Household / Only one in the family</strong> (living alone, Household No. = 1)</span></label>
+                </div>
+                <div class="field">
+                  <label>Number of Household Members (including applicant)</label>
+                  <input name="household_no" id="household_no" type="number" min="1" value="1">
+                </div>
                 <div class="field">
                   <label>Household Group</label>
                   <select name="household_mode" id="household-mode">
@@ -148,10 +185,10 @@
                     <option value="existing">Use existing household ID</option>
                   </select>
                 </div>
-                <div class="field" id="household-existing-wrap" style="display:none">
+                <div class="field field-full" id="household-existing-wrap" style="display:none">
                   <label>Find Existing Household</label>
-                  <div style="display:flex;gap:8px">
-                    <input id="household-search" placeholder="Search ID, head name, barangay, address">
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <input id="household-search" placeholder="Search HH ID, head/member name, barangay, address" style="flex:1 1 240px">
                     <button type="button" class="button button-muted" id="household-search-button">Search</button>
                   </div>
                   <div id="household-search-results" class="subtle" style="margin-top:8px"></div>
@@ -168,10 +205,11 @@
                   </select>
                 </div>
                 <div class="field field-full">
-                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_household_head" id="is-household-head"> This applicant is the household head</label>
+                  <label class="checkbox-inline"><input type="checkbox" name="is_household_head" id="is-household-head" checked> <span>This applicant is the household head</span></label>
                 </div>
                 <div class="field field-full">
-                  <p class="subtle" style="margin-top:4px">Use one Household ID for every encoded family member. If a member was missed, encode that person later and select the same Household ID. For members without a full resident record, use “Add unencoded member to this household”.</p>
+                  <p class="subtle" id="household-count-note">Solo household: 1 member total (the applicant is the head of this household).</p>
+                  <p class="subtle" style="margin-top:4px">Use one Household ID for every encoded family member. If a member was missed, encode that person later and select the same Household ID. For members without a full resident record, use "Add unencoded member to this household".</p>
                 </div>
                 <div class="field field-full" id="household-quick-add" style="display:none;border-top:1px solid #dbe5d8;padding-top:10px;margin-top:4px">
                   <label>Add unencoded member to this household</label>
@@ -179,36 +217,25 @@
                     <div class="field"><input id="quick-member-name" placeholder="Full name"></div>
                     <div class="field"><select id="quick-member-relation"><option value="">Relationship</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option></select></div>
                     <div class="field"><input id="quick-member-dob" type="date"></div>
-                    <div class="field"><input id="quick-member-sex" placeholder="Sex"></div>
+                    <div class="field"><select id="quick-member-sex"><option value="">Sex</option><option>Male</option><option>Female</option><option>LGBTQIA+</option></select></div>
                     <div class="field"><button type="button" class="button button-muted" id="add-quick-member">Add Member</button></div>
                   </div>
                   <div id="quick-member-status" class="subtle" style="margin-top:6px"></div>
                 </div>
               </div>
-              <div id="household-members">
-                <div class="field-grid" data-household-row>
-                  <div class="field"><label>Full Name</label><input name="hh_name" type="text"></div>
-                  <div class="field"><label>Relationship to Applicant</label>
-                    <select name="hh_relation">
-                      <option value="">Select</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandfather</option><option>Grandmother</option><option>Grandson</option><option>Granddaughter</option><option>Uncle</option><option>Aunt</option><option>Nephew</option><option>Niece</option><option>Cousin</option><option>Guardian</option><option>Other Relative</option><option>Non-Relative</option>
-                    </select>
-                  </div>
-                  <div class="field"><label>Date of Birth</label><input name="hh_dob" type="date" class="hh-dob"></div>
-                  <div class="field"><label>Age</label><input name="hh_age" type="number" min="0" class="hh-age" readonly></div>
-                  <div class="field"><label>Sex</label><select name="hh_sex"><option value="">Select</option><option>Male</option><option>Female</option></select></div>
-                </div>
-              </div>
-              <button type="button" class="button button-muted" onclick="addHouseholdRow();document.getElementById('household_no').value=document.querySelectorAll('[data-household-row]').length+1;document.getElementById('household-count-note').textContent=`Household member rows below: ${document.querySelectorAll('[data-household-row]').length} (total household count including applicant = ${document.querySelectorAll('[data-household-row]').length + 1}).`;" style="margin-top:8px">+ Add Household Member</button>
+              <div id="solo-household-note" class="solo-banner">Solo household selected — no additional family members required. You can still add members below if needed.</div>
+              <div id="household-members"></div>
+              <button type="button" class="button button-muted" id="add-household-row-btn" style="margin-top:8px">+ Add Household Member</button>
             </div>
           </div>
 
           </div>
 
           <div class="form-step" data-form-step="2">
-          <div class="form-section">
+          <div class="form-section" id="affiliation-wrap">
             <h4>B. Affiliated Organization / Association</h4>
-            <p class="subtle">Age 15â€“30: Youth Sector may apply. Age 60+: Senior Citizens Sector may apply. PWD Sector applies only if the applicant is the PWD.</p>
-            <div class="field-grid">
+            <p class="subtle" id="affiliation-note">Age 15–30: Youth Sector may apply. Age 60+: Senior Citizens Sector may apply. PWD Sector applies only if the applicant is the PWD.</p>
+            <div class="field-grid" id="affiliation-fields">
               <div class="field"><label>9. Sector Affiliation</label>
                 <select name="sector_membership"><option value="">Select</option><option>Farmers Sector</option><option>Fisherfolk Sector</option><option>Senior Citizens Sector</option><option>PWD Sector</option><option>Women's Sector</option><option>Youth Sector</option><option>None</option><option>Other Sector</option></select>
               </div>
@@ -245,9 +272,10 @@
                 <select name="proof_of_residency" id="proof_of_residency"><option value="">Select</option><option>Barangay Certificate / Certification</option><option>Barangay Clearance</option><option>Barangay Indigency</option><option>Utility Bill (Electric/Water)</option><option>Lease Contract / Rental Agreement</option><option>Land Title / Tax Declaration</option><option>Voter's Certification</option><option>Valid Government ID with Address</option><option>Affidavit of Residency</option><option>Other</option></select>
                 <input type="text" name="proof_of_residency_other" id="proof-of-residency-other" placeholder="Specify proof of residency" style="display:none;margin-top:8px">
               </div>
-              <div class="field"><label>Registered Voter</label><select name="registered_voter"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
-              <div class="field"><label>Contact Number</label><input name="contact_no"></div>
-              <div class="field"><label>Email Address</label><input name="resident_email" type="email"></div>
+              <div class="field" id="registered-voter-wrap"><label>Registered Voter</label><select name="registered_voter"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
+              <div class="field" id="registered-voter-note" style="display:none"><label>Registered Voter</label><p class="subtle" style="margin:8px 0">Not eligible to vote (below 18 years old).</p></div>
+              <div class="field"><label id="contact-no-label">Contact Number</label><input name="contact_no"></div>
+              <div class="field"><label id="resident-email-label">Email Address</label><input name="resident_email" type="email"></div>
             </div>
           </div>
 
@@ -297,7 +325,7 @@
                 <div class="field"><label>19. Senior Citizen Membership</label><select name="senior_citizen" id="senior-select"><option value="">Select</option><option>Member (60 years old and above, registered with OSCA)</option><option>Non-Member</option></select></div>
                 <div class="field"><label>Senior Citizen ID No.</label><input name="senior_id_no"></div>
               </div>
-              <div class="field" style="margin-top:8px"><label>If NON-MEMBER, indicate reason/current pension or benefit status</label>
+              <div class="field" id="senior-nonmember-wrap" style="margin-top:8px;display:none"><label>If NON-MEMBER, indicate reason/current pension or benefit status</label>
                 <div class="check-grid">
                   <label><input type="checkbox" name="senior_pension_source" value="Senior Citizen Social Pension"> Senior Citizen Social Pension</label>
                   <label><input type="checkbox" name="senior_pension_source" value="SSS Pension"> SSS Pension</label>
@@ -309,7 +337,7 @@
               </div>
             </div>
 
-            <div class="field-grid" style="margin-top:12px">
+            <div id="solo-parent-wrap" class="field-grid" style="margin-top:12px">
               <div class="field"><label>20. Solo Parent Status</label><select name="solo_parent"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
             </div>
             <div id="solo-parent-details" style="display:none" class="field-grid">
@@ -338,15 +366,15 @@
             <div class="field" style="margin-top:12px"><label>21-A. Services Already Received (declare last received date)</label>
               <p class="subtle">"Date Last Received" is required only for services marked Yes. Next eligible date is computed by the system.</p>
               <div class="field-grid">
-                <div class="field"><label>AICS â€“ Medical Assistance</label><select name="svc_aics_medical_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_medical_date" style="margin-top:6px"><select name="svc_aics_medical_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_medical_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>AICS â€“ Burial Assistance</label><select name="svc_aics_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_burial_date" style="margin-top:6px"><select name="svc_aics_burial_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_burial_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>AICS â€“ Transportation Assistance</label><select name="svc_aics_transport_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_transport_date" style="margin-top:6px"><select name="svc_aics_transport_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_transport_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>AICS â€“ Food Assistance</label><select name="svc_aics_food_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_food_date" style="margin-top:6px"><select name="svc_aics_food_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_food_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>AICS â€“ Educational Assistance</label><select name="svc_aics_educ_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_educ_date" style="margin-top:6px"><select name="svc_aics_educ_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_educ_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Medical Assistance</label><select name="svc_aics_medical_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_medical_date" style="margin-top:6px"><select name="svc_aics_medical_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_medical_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field" id="svc-aics-burial-wrap"><label>AICS – Burial Assistance</label><select name="svc_aics_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_burial_date" style="margin-top:6px"><select name="svc_aics_burial_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_burial_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Transportation Assistance</label><select name="svc_aics_transport_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_transport_date" style="margin-top:6px"><select name="svc_aics_transport_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_transport_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Food Assistance</label><select name="svc_aics_food_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_food_date" style="margin-top:6px"><select name="svc_aics_food_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_food_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field"><label>AICS – Educational Assistance</label><select name="svc_aics_educ_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_aics_educ_date" style="margin-top:6px"><select name="svc_aics_educ_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_aics_educ_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
                 <div class="field"><label>Libreng Gamot (Lingap sa Masa)</label><select name="svc_medicine_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_medicine_date" style="margin-top:6px"><select name="svc_medicine_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_medicine_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>LGU Burial Assistance</label><select name="svc_lgu_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_lgu_burial_date" style="margin-top:6px"><select name="svc_lgu_burial_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_lgu_burial_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field" id="svc-lgu-burial-wrap"><label>LGU Burial Assistance</label><select name="svc_lgu_burial_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_lgu_burial_date" style="margin-top:6px"><select name="svc_lgu_burial_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_lgu_burial_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
                 <div class="field"><label>Turok sa Alaga (Anti-Rabies)</label><select name="svc_antirabies_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_antirabies_date" style="margin-top:6px"><select name="svc_antirabies_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_antirabies_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
-                <div class="field"><label>Seeds / Fertilizer Assistance</label><select name="svc_seeds_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_seeds_date" style="margin-top:6px"><select name="svc_seeds_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_seeds_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
+                <div class="field" id="svc-seeds-wrap"><label>Seeds / Fertilizer Assistance</label><select name="svc_seeds_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_seeds_date" style="margin-top:6px"><select name="svc_seeds_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_seeds_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
                 <div class="field"><label>Relief Goods (Disaster / Calamity)</label><select name="svc_relief_received"><option value="">Select</option><option>Yes</option><option>No</option></select><input type="date" name="svc_relief_date" style="margin-top:6px"><select name="svc_relief_source" style="margin-top:6px"><option value="">Office / Source</option><option>MSWDO</option><option>MHO</option><option>Mayor's Office</option><option>MDRRMO</option><option>Agriculture Office</option><option>DSWD</option><option>Barangay</option><option>Other</option></select><input type="text" name="svc_relief_source_detail" placeholder="Details (optional)" style="margin-top:6px"></div>
               </div>
             </div>
@@ -381,6 +409,7 @@
           </div>
 
           <div class="form-step" data-form-step="4">
+            <div id="employment-child-note" class="solo-banner" style="display:none;margin-bottom:14px">Section E (Livelihood, Employment &amp; Agriculture) is automatically hidden because the applicant is under 15 years old.</div>
           <div class="form-section" id="employment-wrap">
             <h4>E. Livelihood, Employment &amp; Agriculture</h4>
             <div class="field-grid">
@@ -394,7 +423,7 @@
               </div>
               <div class="field" id="workplace-wrap"><label id="workplace-label">28. Place of Work / Business</label><input name="workplace"></div>
               <div class="field"><label>29. Monthly Income</label>
-                <select name="monthly_income" id="monthly-income"><option value="">Select</option><option>Below â‚±10,000</option><option>â‚±10,000 â€“ â‚±20,000</option><option>â‚±20,001 â€“ â‚±40,000</option><option>â‚±40,001 â€“ â‚±75,000</option><option>â‚±75,001 â€“ â‚±130,000</option><option>Above â‚±130,000</option><option>No Income</option></select>
+                <select name="monthly_income" id="monthly-income"><option value="">Select</option><option>Below ₱10,000</option><option>₱10,000 – ₱20,000</option><option>₱20,001 – ₱40,000</option><option>₱40,001 – ₱75,000</option><option>₱75,001 – ₱130,000</option><option>Above ₱130,000</option><option>No Income</option></select>
               </div>
             </div>
             <div class="field" id="financial-support-wrap" style="margin-top:10px;display:none"><label>If NO INCOME, source of financial support (Select all that apply)</label>
@@ -436,18 +465,21 @@
               </div>
             </div>
 
+            <div id="lgbt-maternal-opt" style="display:none;margin-top:12px">
+              <label class="checkbox-inline"><input type="checkbox" id="maternal-applicable" name="maternal_applicable" value="true"> <span>Maternal health questions (Q32) apply to this applicant</span></label>
+            </div>
             <div id="pregnancy-wrap" style="display:none;margin-top:12px">
               <h5 style="margin:0 0 8px;color:#18492d">32. Maternal Health Information</h5>
               <div class="field-grid">
                 <div class="field"><label>Pregnancy Status</label><select name="pregnancy_status" id="pregnancy-status"><option value="">Select</option><option>Not Pregnant</option><option>Pregnant</option></select></div>
-                <div class="field"><label>Age (if pregnant, auto)</label><input name="pregnancy_age" id="pregnancy-age" type="number" min="10" max="60" readonly></div>
+                <div class="field" id="pregnancy-age-wrap"><label>Age (if pregnant, auto)</label><input name="pregnancy_age" id="pregnancy-age" type="number" min="10" max="60" readonly></div>
                 <div class="field" id="pregnancy-category-wrap"><label>Pregnancy Category (auto by age; health worker may assess risk)</label>
                   <select name="pregnancy_category" id="pregnancy-category"><option value="">Select</option><option>Teenage Pregnancy</option><option>Normal / Low-Risk Pregnancy</option><option>High-Risk Pregnancy</option></select>
                 </div>
                 <div class="field"><label>Lactating Status</label><select name="lactating_status"><option value="">Select</option><option>Yes</option><option>No</option><option>Not Applicable</option><option>Prefer not to answer</option></select></div>
-                <div class="field"><label>LMP</label><input name="lmp" type="date"></div>
-                <div class="field"><label>EDC</label><input name="edc" type="date"></div>
-                <div class="field"><label>Prenatal Checkups</label><input name="prenatal_checkups" placeholder="Count / notes"></div>
+                <div class="field" id="lmp-wrap"><label>LMP</label><input name="lmp" type="date"></div>
+                <div class="field" id="edc-wrap"><label>EDC</label><input name="edc" type="date"></div>
+                <div class="field" id="prenatal-wrap"><label>Prenatal Checkups</label><input name="prenatal_checkups" placeholder="Count / notes"></div>
               </div>
             </div>
 
@@ -547,12 +579,32 @@
               <div class="field field-full"><label>Remarks</label><input name="remarks"></div>
             </div>
             <div class="field-grid" style="margin-top:12px">
-              <div class="field">
-                <label>Resident Photo (2x2 / ID photo)</label>
-                <div id="photo-zone" style="border:1px dashed #b7c8b0;border-radius:14px;padding:12px;background:#fafcf8">
-                  <img id="photo-preview" alt="Resident photo preview" style="display:none;width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid #dbe5d8;margin-bottom:10px" />
-                  <input type="file" name="resident_photo_file" id="resident_photo_file" accept="image/*">
-                  <p class="subtle" style="margin-top:8px">Upload resident photo (used for Municipal ID). JPG/PNG recommended.</p>
+              <div class="field field-full">
+                <label>Resident Photo (2x2 / ID photo — Camera prioritized)</label>
+                <div id="photo-zone" style="border:1px dashed #b7c8b0;border-radius:14px;padding:14px;background:#fafcf8">
+                  <div class="camera-actions" style="margin-top:0;margin-bottom:8px">
+                    <button type="button" class="button button-primary" id="start-camera-btn">Take Photo with Camera</button>
+                    <button type="button" class="button button-muted" id="clear-photo-btn" style="display:none">Clear Photo</button>
+                  </div>
+                  <div id="camera-status" class="subtle" style="margin:6px 0"></div>
+                  <div id="camera-container" style="display:none">
+                    <div class="camera-box">
+                      <video id="camera-video" autoplay playsinline muted></video>
+                      <div class="camera-guide" aria-hidden="true"></div>
+                    </div>
+                    <div class="camera-actions">
+                      <button type="button" class="button button-primary" id="capture-photo-btn">Capture Photo</button>
+                      <button type="button" class="button button-muted" id="switch-camera-btn">Switch Camera</button>
+                      <button type="button" class="button button-muted" id="stop-camera-btn">Cancel Camera</button>
+                    </div>
+                  </div>
+                  <canvas id="camera-canvas" style="display:none"></canvas>
+                  <img id="photo-preview" alt="Resident photo preview" style="display:none;width:150px;height:150px;object-fit:cover;border-radius:10px;border:2px solid #18492d;margin:10px 0 6px" />
+                  <div id="photo-source-badge" class="subtle" style="display:none;color:#18492d;font-weight:700"></div>
+                  <div class="photo-secondary-upload">
+                    <span class="upload-label">Or upload an existing photo file (JPG/PNG)</span>
+                    <input type="file" name="resident_photo_file" id="resident_photo_file" accept="image/*" capture="user">
+                  </div>
                 </div>
               </div>
               <div class="field"><label>Upload Proof of Residency (scan/photo)</label><input type="file" name="proof_of_residency_file" id="proof_of_residency_file" accept="image/*,.pdf"></div>
@@ -595,6 +647,119 @@
         <div class="status-banner" id="id-card-status" style="display:none"></div>
         <div class="id-card-print" id="id-card-print"></div>
       </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="detail-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeDetailModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label" id="detail-modal-label">Record Details</p><h3 id="detail-modal-title">Resident Details</h3></div>
+        <button type="button" class="button button-muted" onclick="closeDetailModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content" id="detail-modal-body"></div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="household-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeHouseholdModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">Household Groups</p><h3 id="household-modal-title">Family &amp; Household Grouping</h3></div>
+        <button type="button" class="button button-muted" onclick="closeHouseholdModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content">
+        <div class="table-toolbar" id="household-modal-search-bar">
+          <div class="field"><label>Search Household ID / Name / Barangay</label><input id="household-browser-query" placeholder="e.g., HH-2026-, Dela Cruz, Poblacion I"></div>
+          <button type="button" class="button button-primary" id="household-browser-search-btn">Search</button>
+        </div>
+        <div id="household-modal-body"><p class="empty-state">Search or select a household.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="verify-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeVerifyModal()"></div>
+    <section class="admin-request-modal-dialog" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">Verification &amp; Status</p><h3 id="verify-modal-title">Update Resident Status</h3></div>
+        <button type="button" class="button button-muted" onclick="closeVerifyModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content">
+        <form id="verify-form" class="auth-form">
+          <input type="hidden" id="verify-resident-id">
+          <input type="hidden" id="verify-mode" value="verify">
+          <div class="field-grid">
+            <div class="field field-full" id="verify-status-wrap">
+              <label>Verification Status</label>
+              <select id="verify-status-select">
+                <option value="Verified">Verified</option>
+                <option value="Pending Verification">Pending Verification</option>
+                <option value="For Correction">For Correction</option>
+                <option value="For Further Validation">For Further Validation</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="field field-full" id="reg-status-wrap" style="display:none">
+              <label>Registration Status (Super Admin)</label>
+              <select id="reg-status-select">
+                <option value="Pending Verification">Pending Verification</option>
+                <option value="Verified">Verified</option>
+                <option value="Approved">Approved</option>
+                <option value="Released">Released</option>
+              </select>
+            </div>
+            <div class="field field-full"><label>Remarks</label><textarea id="verify-remarks" placeholder="Notes or reason for correction / approval / release"></textarea></div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="button button-primary">Save Status</button>
+            <button type="button" class="button button-muted" onclick="closeVerifyModal()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="mark-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeMarkModal()"></div>
+    <section class="admin-request-modal-dialog" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">Mayor Super Admin</p><h3 id="mark-modal-title">Mark Assistance Distribution</h3></div>
+        <button type="button" class="button button-muted" onclick="closeMarkModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content">
+        <div class="status-banner" id="mark-eligibility-banner" style="display:none"></div>
+        <form class="auth-form" id="mark-form">
+          <input type="hidden" id="mark-resident-id" name="resident_id">
+          <div class="field-grid">
+            <div class="field"><label>Service</label><select name="service_code" id="mark-service-code"></select></div>
+            <div class="field"><label>Status</label><select name="status"><option value="received">Received</option><option value="not_yet_received">Not Yet Received</option></select></div>
+            <div class="field"><label>Date Received</label><input type="date" name="service_date" id="mark-service-date"></div>
+            <div class="field" id="mark-medicine-wrap" style="display:none"><label>Medicine Name</label><input name="medicine_name" placeholder="e.g., Amoxicillin 500mg"></div>
+            <div class="field" id="mark-relative-wrap" style="display:none"><label>Deceased Relative Name</label><input name="deceased_relative_name" placeholder="Full name of deceased relative"></div>
+            <div class="field" id="mark-animal-wrap" style="display:none"><label>Animal Description / Tag</label><input name="animal_description" placeholder="e.g., Brown Dog - Tag #12"></div>
+            <div class="field" id="mark-season-wrap" style="display:none"><label>Season</label><input name="season" placeholder="e.g., Dry Season 2026"></div>
+            <div class="field" id="mark-disaster-wrap" style="display:none"><label>Disaster Event</label><input name="disaster_name" placeholder="e.g., Typhoon 2026"></div>
+            <div class="field field-full"><label>Remarks</label><input name="remarks" placeholder="Additional details / notes"></div>
+            <div class="field field-full" id="mark-override-wrap">
+              <label class="checkbox-inline"><input type="checkbox" name="is_override" id="mark-is-override" value="true"> <span>Authorized Super Admin Override (requires reason below)</span></label>
+            </div>
+            <div class="field field-full" id="mark-override-reason-wrap" style="display:none"><label>Override Reason</label><input name="override_reason" id="mark-override-reason" placeholder="Justification for override"></div>
+          </div>
+          <div class="form-actions"><button type="submit" class="button button-primary">Save Assistance Record</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="audit-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeAuditModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">Super Admin</p><h3>System Audit Log</h3></div>
+        <button type="button" class="button button-muted" onclick="closeAuditModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content" id="audit-modal-body"><p class="empty-state">Loading audit log...</p></div>
     </section>
   </div>
 

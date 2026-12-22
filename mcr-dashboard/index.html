@@ -17,7 +17,7 @@
       <div class="brand-copy">
         <span class="eyebrow">MCR Account</span>
         <h1>LGU Agdangan Municipal ID System</h1>
-        <p>Read-only resident records, reports, and filters.</p>
+        <p>Resident verification, civil registry records, reports, and filters.</p>
       </div>
     </a>
     <button class="burger" aria-label="Open menu" data-burger><span></span><span></span><span></span></button>
@@ -30,18 +30,18 @@
   <main class="page-shell">
     <section class="dashboard-header">
       <div class="dashboard-title">
-        <p class="section-label">MCR (Read-Only)</p>
+        <p class="section-label">MCR (Verifier &amp; Reports)</p>
         <h2 id="welcome-name">Welcome, MCR</h2>
-        <p id="welcome-meta">View resident records and generate required reports. No encoding/editing of master records.</p>
+        <p id="welcome-meta">Verify resident identity, civil registry, residency, and household records, and generate required reports. Health, income, and disaster clinical data are hidden from this account.</p>
       </div>
-      <div class="dashboard-meta"><strong class="badge">MCR Read-Only</strong></div>
+      <div class="dashboard-meta"><strong class="badge admin-badge">MCR Verifier</strong></div>
     </section>
 
     <section class="stats-grid">
       <article class="stat-card"><span class="stat-label">Total Residents</span><strong id="stat-total-residents">0</strong></article>
-      <article class="stat-card"><span class="stat-label">Eligible (sample)</span><strong id="stat-eligible">0</strong></article>
-      <article class="stat-card"><span class="stat-label">Not Yet Eligible</span><strong id="stat-not-eligible">0</strong></article>
-      <article class="stat-card"><span class="stat-label">Report Results</span><strong id="report-count">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Verified</span><strong id="stat-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Pending / Review</span><strong id="stat-not-eligible">0</strong></article>
+      <article class="stat-card"><span class="stat-label">Possible Duplicates</span><strong id="stat-duplicates">0</strong></article>
     </section>
 
     <section class="dashboard-grid">
@@ -70,21 +70,100 @@
             <div class="field"><label>Age Group</label><select name="age_group"><option value="">All</option><option>0-17</option><option>18-30</option><option>31-59</option><option>60+</option></select></div>
             <div class="field"><label>Civil Status</label><select name="civil_status"><option value="">All</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option><option>Live-in/Cohabiting</option></select></div>
             <div class="field"><label>Verification Status</label><select name="verification_status"><option value="">All</option><option>Verified</option><option>Pending Verification</option><option>For Correction</option><option>For Further Validation</option><option>Rejected</option></select></div>
+            <div class="field"><label>Duplicate Flag</label><select name="flag_filter"><option value="">All Records</option><option value="duplicates">Possible Duplicates Only</option><option value="solo">Solo Households Only</option></select></div>
             <div class="field"><label>Date From</label><input type="date" name="date_from"></div>
             <div class="field"><label>Date To</label><input type="date" name="date_to"></div>
           </div>
-          <div class="form-actions"><button type="submit" class="button button-primary">Apply Filter</button><button type="button" class="button button-muted" onclick="window.print()">Print / Save PDF</button></div>
+          <div class="form-actions">
+            <button type="submit" class="button button-primary">Apply Filter &amp; Generate Report</button>
+            <button type="button" class="button button-muted" id="open-households-browser">Browse Household Groups</button>
+            <button type="button" class="button button-muted" onclick="window.print()">Print / Save PDF</button>
+          </div>
         </form>
       </article>
 
       <article class="dashboard-card dashboard-card-wide">
-        <p class="card-label">Resident Records</p>
-        <h3>Residents (Read-Only)</h3>
+        <p class="card-label">Report Summary</p>
+        <h3>Generated Report Breakdown (<span id="report-count">0</span> matching records)</h3>
+        <div id="mcr-report-summary"><p class="empty-state">Select a report type and click "Apply Filter &amp; Generate Report".</p></div>
+      </article>
+
+      <article class="dashboard-card dashboard-card-wide">
+        <p class="card-label">Resident Verification Queue</p>
+        <h3>Residents (Civil Registry &amp; Verification Data Only)</h3>
         <div class="status-banner" id="dept-status" style="display:none"></div>
         <div id="dept-residents-table"><p class="empty-state">No resident records loaded yet.</p></div>
       </article>
     </section>
   </main>
+
+  <div class="admin-request-modal hidden" id="detail-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeDetailModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label" id="detail-modal-label">MCR Verification View</p><h3 id="detail-modal-title">Resident Details</h3></div>
+        <button type="button" class="button button-muted" onclick="closeDetailModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content" id="detail-modal-body"></div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="household-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeHouseholdModal()"></div>
+    <section class="admin-request-modal-dialog modal-wide" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">Household Groups (Read-Only)</p><h3 id="household-modal-title">Family &amp; Household Grouping</h3></div>
+        <button type="button" class="button button-muted" onclick="closeHouseholdModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content">
+        <div class="table-toolbar" id="household-modal-search-bar">
+          <div class="field"><label>Search Household ID / Name / Barangay</label><input id="household-browser-query" placeholder="e.g., HH-2026-, Dela Cruz, Poblacion I"></div>
+          <button type="button" class="button button-primary" id="household-browser-search-btn">Search</button>
+        </div>
+        <div id="household-modal-body"><p class="empty-state">Search or select a household.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="admin-request-modal hidden" id="verify-modal" aria-hidden="true">
+    <div class="admin-request-modal-backdrop" onclick="closeVerifyModal()"></div>
+    <section class="admin-request-modal-dialog" role="dialog" aria-modal="true">
+      <header class="admin-request-modal-header">
+        <div><p class="card-label">MCR Verifier</p><h3 id="verify-modal-title">Verify Resident Record</h3></div>
+        <button type="button" class="button button-muted" onclick="closeVerifyModal()">Close</button>
+      </header>
+      <div class="admin-request-modal-content">
+        <form id="verify-form" class="auth-form">
+          <input type="hidden" id="verify-resident-id">
+          <input type="hidden" id="verify-mode" value="verify">
+          <div class="field-grid">
+            <div class="field field-full" id="verify-status-wrap">
+              <label>Verification Status</label>
+              <select id="verify-status-select">
+                <option value="Verified">Verified</option>
+                <option value="Pending Verification">Pending Verification</option>
+                <option value="For Correction">For Correction</option>
+                <option value="For Further Validation">For Further Validation</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="field field-full" id="reg-status-wrap" style="display:none">
+              <label>Registration Status</label>
+              <select id="reg-status-select">
+                <option value="Verified">Verified</option>
+                <option value="Approved">Approved</option>
+              </select>
+            </div>
+            <div class="field field-full"><label>Remarks</label><textarea id="verify-remarks" placeholder="Verification findings or correction notes"></textarea></div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="button button-primary">Save Verification</button>
+            <button type="button" class="button button-muted" onclick="closeVerifyModal()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
 
   <script src="/assets/vendor/supabase-js-2.js"></script>
   <script src="/assets/js/supabase-config.js"></script>
