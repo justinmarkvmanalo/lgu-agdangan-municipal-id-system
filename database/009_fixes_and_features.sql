@@ -6,6 +6,21 @@ set name = 'Turok sa Alaga (Pet Anti-Rabies Vaccination)',
     notes = 'Pet vaccination service handled by Agriculture; once every 12 months per animal.'
 where code = 'turok_alaga';
 
+-- Normalize name order and punctuation so an encoded resident replaces the
+-- same person previously entered as an unencoded household member.
+create or replace function public.household_name_key(p_name text)
+returns text
+language sql
+immutable
+as $$
+  select coalesce(string_agg(word, ' ' order by word), '')
+  from regexp_split_to_table(
+    lower(regexp_replace(coalesce(p_name, ''), '[^[:alnum:]]+', ' ', 'g')),
+    '\s+'
+  ) as words(word)
+  where word <> '';
+$$;
+
 -- Keep household_no as the shared household size (minimum 1), including
 -- encoded residents and distinct unencoded household members.
 create or replace function public.sync_household_member_count(p_household_id bigint)
@@ -21,7 +36,7 @@ begin
 
   select greatest(1,
     (select count(*)::integer from public.residents r where r.household_id = p_household_id) +
-    (select count(distinct lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))::integer
+    (select count(distinct public.household_name_key(hm.full_name))::integer
      from public.household_members hm
      where (hm.household_id = p_household_id or hm.resident_id in (
          select r.id from public.residents r where r.household_id = p_household_id
@@ -30,14 +45,8 @@ begin
        and not exists (
          select 1 from public.residents r
          where r.household_id = p_household_id
-           and lower(regexp_replace(concat_ws(' ', r.first_name, r.middle_name, r.last_name), '\s+', ' ', 'g'))
-               = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
-       )
-       and not exists (
-         select 1 from public.residents r
-         where r.household_id = p_household_id
-           and lower(regexp_replace(concat_ws(' ', r.first_name, r.last_name), '\s+', ' ', 'g'))
-               = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
+           and public.household_name_key(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix))
+               = public.household_name_key(hm.full_name)
        )
     )
   ) into v_count;
@@ -993,21 +1002,15 @@ begin
       h.id as hh_id,
       (select count(*)::int from public.residents r where r.household_id = h.id) as enc_count,
       (
-        select count(distinct lower(btrim(hm.full_name)))::int
+        select count(distinct public.household_name_key(hm.full_name))::int
         from public.household_members hm
         where (hm.household_id = h.id or hm.resident_id in (select r2.id from public.residents r2 where r2.household_id = h.id))
           and btrim(coalesce(hm.full_name,'')) <> ''
           and not exists (
             select 1 from public.residents r3
             where r3.household_id = h.id
-              and lower(regexp_replace(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name), '\s+', ' ', 'g'))
-                  = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
-          )
-          and not exists (
-            select 1 from public.residents r4
-            where r4.household_id = h.id
-              and lower(regexp_replace(concat_ws(' ', r4.first_name, r4.last_name), '\s+', ' ', 'g'))
-                  = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
+              and public.household_name_key(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix))
+                  = public.household_name_key(hm.full_name)
           )
       ) as unenc_count
     from public.households h
@@ -1084,7 +1087,7 @@ begin
   ) order by sub.first_id), '[]'::jsonb)
   into v_other
   from (
-    select distinct on (lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
+    select distinct on (public.household_name_key(hm.full_name))
       hm.id as first_id,
       btrim(hm.full_name) as full_name,
       hm.relation,
@@ -1097,16 +1100,10 @@ begin
       and not exists (
         select 1 from public.residents r3
         where r3.household_id = p_household_id
-          and lower(regexp_replace(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name), '\s+', ' ', 'g'))
-              = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
+          and public.household_name_key(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix))
+              = public.household_name_key(hm.full_name)
       )
-      and not exists (
-        select 1 from public.residents r4
-        where r4.household_id = p_household_id
-          and lower(regexp_replace(concat_ws(' ', r4.first_name, r4.last_name), '\s+', ' ', 'g'))
-              = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
-      )
-    order by lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')), hm.id
+    order by public.household_name_key(hm.full_name), hm.id
   ) sub;
 
   v_total := jsonb_array_length(v_res) + jsonb_array_length(v_other);
@@ -1203,6 +1200,15 @@ begin
   update public.household_members
   set household_id = p_household_id
   where resident_id = p_resident_id;
+
+  -- Remove this person's unencoded copy only from the target household; the
+  -- resident record is now the authoritative entry for them in this household.
+  delete from public.household_members hm
+  using public.residents r
+  where r.id = p_resident_id
+    and hm.household_id = p_household_id
+    and public.household_name_key(hm.full_name)
+        = public.household_name_key(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix));
 
   if v_make_head then
     update public.households
@@ -1451,13 +1457,14 @@ begin
         'household_no', coalesce(r.household_no, 1),
         'household_member_count', case when r.household_id is null then greatest(1, coalesce(r.household_no, 1)) else greatest(1,
           (select count(*) from public.residents hr where hr.household_id = r.household_id) +
-          (select count(distinct lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
-           from public.household_members hm where hm.household_id = r.household_id
+          (select count(distinct public.household_name_key(hm.full_name))
+           from public.household_members hm where (hm.household_id = r.household_id or hm.resident_id in (
+               select hr.id from public.residents hr where hr.household_id = r.household_id
+             ))
              and btrim(coalesce(hm.full_name,'')) <> ''
              and not exists (select 1 from public.residents er where er.household_id = r.household_id
-               and lower(regexp_replace(concat_ws(' ', er.first_name, er.middle_name, er.last_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
-             and not exists (select 1 from public.residents er where er.household_id = r.household_id
-               and lower(regexp_replace(concat_ws(' ', er.first_name, er.last_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
+               and public.household_name_key(concat_ws(' ', er.first_name, er.middle_name, er.last_name, er.suffix))
+                   = public.household_name_key(hm.full_name))
           )) end,
         'is_household_head', r.is_household_head,
         'relationship_to_head', r.relationship_to_head,
