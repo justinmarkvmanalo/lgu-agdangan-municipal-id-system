@@ -1,0 +1,25 @@
+<section class="id-card-page" data-id-card-page="{{recordId}}">
+  <article class="id-card id-card-front" aria-label="Municipal ID front">
+    <img class="id-template-background" src="/assets/id-card-template-front.png" alt="">
+    <span class="id-template-value id-template-id">{{municipalId}}</span>
+    <span class="id-template-value id-template-last-name">{{lastName}}</span>
+    <span class="id-template-value id-template-first-name">{{firstName}}</span>
+    <span class="id-template-value id-template-middle-name">{{middleName}}</span>
+    <span class="id-template-value id-template-address">{{address}}</span>
+    <span class="id-template-value id-template-birthdate">{{birthdate}}</span>
+    {{photo}}
+    {{watermarkPhoto}}
+    {{signature}}
+  </article>
+  <article class="id-card id-card-back" aria-label="Municipal ID back">
+    <img class="id-template-background" src="/assets/id-card-template-back.png" alt="">
+    <span class="id-template-value id-template-sex">{{sex}}</span>
+    <span class="id-template-value id-template-blood">{{bloodType}}</span>
+    <span class="id-template-value id-template-civil">{{civilStatus}}</span>
+    <span class="id-template-value id-template-place">{{placeOfBirth}}</span>
+    <span class="id-template-value id-template-citizenship">{{citizenship}}</span>
+    <span class="id-template-value id-template-household">{{householdNumber}}</span>
+    <span class="id-template-value id-template-emergency">{{emergencyContact}}</span>
+    <span class="id-template-value id-template-issued">{{dateIssued}}</span>
+  </article>
+</section>

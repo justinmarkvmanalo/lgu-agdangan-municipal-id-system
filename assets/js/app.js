@@ -2493,58 +2493,37 @@
   }
   function cardValue(value) { return escapeHtml(value || "-"); }
   function idCardInitials(card) { return `${card.first_name?.[0] || ""}${card.last_name?.[0] || ""}`.toUpperCase() || "ID"; }
-  function idCardMarkup(card) {
+  function idCardMarkup(card, template) {
     const idNo = card.municipal_id_no || `AGD-${new Date().getFullYear()}-${String(card.id).padStart(5, "0")}`;
+    const personName = `${card.first_name || ""} ${card.last_name || ""}`.trim();
     const photo = card.photo_url
-      ? `<img src="${escapeHtml(card.photo_url)}" alt="Resident photo">`
-      : `<span class="id-card-photo-initials">${escapeHtml(idCardInitials(card))}</span>`;
-    const sig = card.signature_url
-      ? `<img src="${escapeHtml(card.signature_url)}" alt="Signature" style="max-height:22px;display:block;margin:0 auto 2px">`
-      : `<span>${cardValue(`${card.first_name || ""} ${card.last_name || ""}`.trim())}</span>`;
-    return `<section class="id-card-page" data-id-card-page="${card.id}">
-      <article class="id-card id-card-front">
-        <div class="id-card-top">
-          <img class="id-card-seal" src="/assets/images/agdangan-seal.webp" alt="Agdangan seal">
-          <div class="id-card-office">
-            <span>REPUBLIKA NG PILIPINAS</span>
-            <span>Lalawigan ng Quezon</span>
-            <strong>PAMBAYANG PAGKAKAKILANLAN</strong>
-            <strong>Bayan ng Agdangan</strong>
-          </div>
-          <img class="id-card-seal" src="/assets/images/agdangan-seal.webp" alt="Agdangan seal">
-        </div>
-        <div class="id-card-number"><span>I.D. No.</span><strong>${cardValue(idNo)}</strong></div>
-        <div class="id-card-front-body">
-          <div class="id-card-photo">${photo}</div>
-          <div class="id-card-fields">
-            <p><span>Last Name / Apelyido:</span><strong>${cardValue(card.last_name)}</strong></p>
-            <p><span>First Name / Pangalan:</span><strong>${cardValue(card.first_name)}</strong></p>
-            <p><span>Middle Name / Gitnang Pangalan:</span><strong>${cardValue(card.middle_name)}</strong></p>
-            <p><span>Address / Tirahan:</span><strong>${cardValue(card.current_address)}</strong></p>
-            <p><span>Birthdate / Petsa ng Kapanganakan:</span><strong>${formatCardDate(card.date_of_birth)}</strong></p>
-          </div>
-        </div>
-        <div class="id-card-signature">${sig}<small>Signature</small></div>
-      </article>
-      <article class="id-card id-card-back">
-        <div class="id-card-back-heading">
-          <strong>AGDANGAN</strong>
-          <span>If found, please return to the nearest LGU Office.</span>
-          <small>www.agdmids.gov.ph</small>
-        </div>
-        <div class="id-card-back-grid">
-          <p><span>Blood Type / Uri ng Dugo:</span><strong>${cardValue(card.blood_type)}</strong></p>
-          <p><span>Place of Birth / Lugar ng Kapanganakan:</span><strong>${cardValue(card.place_of_birth)}</strong></p>
-          <p><span>Marital Status / Kalagayang Marital:</span><strong>${cardValue(card.civil_status)}</strong></p>
-          <p><span>Sex / Kasarian:</span><strong>${cardValue(card.sex)}</strong></p>
-          <p><span>Citizenship / Pagkamamamayan:</span><strong>${cardValue(card.citizenship)}</strong></p>
-          <p><span>Household ID Number:</span><strong>${cardValue(card.household_id_number)}</strong></p>
-          <p><span>Emergency Contact:</span><strong>${cardValue(card.emergency_contact_name)} ${cardValue(card.emergency_contact_no)}</strong></p>
-          <p><span>Date Issuance / Petsa ng Pagpapalabas:</span><strong>${formatCardDate(card.date_issuance)}</strong></p>
-        </div>
-        <div class="id-card-back-footer">AGDANGAN &nbsp; AGDANGAN &nbsp; AGDANGAN</div>
-      </article>
-    </section>`;
+      ? `<span class="id-template-photo"><img src="${escapeHtml(card.photo_url)}" alt="Resident photo"></span>`
+      : `<span class="id-template-photo id-template-photo-fallback">${escapeHtml(idCardInitials(card))}</span>`;
+    const watermarkPhoto = card.photo_url
+      ? `<span class="id-template-watermark"><img src="${escapeHtml(card.photo_url)}" alt=""></span>` : "";
+    const signature = card.signature_url
+      ? `<span class="id-template-signature"><img src="${escapeHtml(card.signature_url)}" alt="Resident signature"></span>` : "";
+    const values = {
+      "{{recordId}}": String(card.id),
+      "{{municipalId}}": cardValue(idNo),
+      "{{lastName}}": cardValue(card.last_name),
+      "{{firstName}}": cardValue(card.first_name),
+      "{{middleName}}": cardValue(card.middle_name),
+      "{{address}}": cardValue(card.current_address),
+      "{{birthdate}}": cardValue(formatCardDate(card.date_of_birth)),
+      "{{photo}}": photo,
+      "{{watermarkPhoto}}": watermarkPhoto,
+      "{{signature}}": signature,
+      "{{sex}}": cardValue(card.sex),
+      "{{bloodType}}": cardValue(card.blood_type),
+      "{{civilStatus}}": cardValue(card.civil_status),
+      "{{placeOfBirth}}": cardValue(card.place_of_birth),
+      "{{citizenship}}": cardValue(card.citizenship),
+      "{{householdNumber}}": cardValue(card.household_id_number),
+      "{{emergencyContact}}": `${cardValue(card.emergency_contact_name)}<br>${cardValue(card.emergency_contact_no)}`,
+      "{{dateIssued}}": cardValue(formatCardDate(card.date_issuance))
+    };
+    return Object.entries(values).reduce((html, [token, value]) => html.replaceAll(token, () => value), template);
   }
   async function openIdCards(residentId) {
     const modal = document.getElementById("id-card-modal");
@@ -2576,7 +2555,10 @@
           } catch {}
         }
       }));
-      output.innerHTML = cards.map(idCardMarkup).join("");
+      const templateResponse = await fetch("/assets/id_card_template.html");
+      if (!templateResponse.ok) throw new Error("Could not load assets/id_card_template.html.");
+      const template = await templateResponse.text();
+      output.innerHTML = cards.map(card => idCardMarkup(card, template)).join("");
       showStatus("id-card-status", `${cards.length} verified municipal ID card${cards.length === 1 ? "" : "s"} generated. Use Print to save as PDF.`, "success");
     } catch (err) {
       showStatus("id-card-status", "Could not generate ID cards: " + (err.message || err), "danger");
@@ -2587,7 +2569,11 @@
     document.getElementById("id-card-modal")?.classList.add("hidden");
     document.body.classList.remove("modal-open");
   };
-  window.printIdCards = function () { window.print(); };
+  window.printIdCards = async function () {
+    const images = Array.from(document.querySelectorAll("#id-card-print img"));
+    await Promise.all(images.map(img => img.decode?.().catch(() => {}) || Promise.resolve()));
+    window.print();
+  };
 
   // =========================
   // Admin Settings (live editable service_types for Mayor Super Admin)

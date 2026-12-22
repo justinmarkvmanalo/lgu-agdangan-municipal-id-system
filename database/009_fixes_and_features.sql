@@ -5,6 +5,114 @@ set name = 'Turok sa Alaga (Pet Anti-Rabies Vaccination)',
     office = 'agriculture',
     notes = 'Pet vaccination service handled by Agriculture; once every 12 months per animal.'
 where code = 'turok_alaga';
+
+-- Keep household_no as the shared household size (minimum 1), including
+-- encoded residents and distinct unencoded household members.
+create or replace function public.sync_household_member_count(p_household_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  if p_household_id is null then return; end if;
+
+  select greatest(1,
+    (select count(*)::integer from public.residents r where r.household_id = p_household_id) +
+    (select count(distinct lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))::integer
+     from public.household_members hm
+     where (hm.household_id = p_household_id or hm.resident_id in (
+         select r.id from public.residents r where r.household_id = p_household_id
+       ))
+       and btrim(coalesce(hm.full_name, '')) <> ''
+       and not exists (
+         select 1 from public.residents r
+         where r.household_id = p_household_id
+           and lower(regexp_replace(concat_ws(' ', r.first_name, r.middle_name, r.last_name), '\s+', ' ', 'g'))
+               = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
+       )
+       and not exists (
+         select 1 from public.residents r
+         where r.household_id = p_household_id
+           and lower(regexp_replace(concat_ws(' ', r.first_name, r.last_name), '\s+', ' ', 'g'))
+               = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g'))
+       )
+    )
+  ) into v_count;
+
+  update public.residents
+  set household_no = v_count
+  where household_id = p_household_id
+    and household_no is distinct from v_count;
+end;
+$$;
+
+create or replace function public.sync_household_count_from_resident()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'UPDATE' and old.household_id is distinct from new.household_id then
+    perform public.sync_household_member_count(old.household_id);
+  end if;
+  perform public.sync_household_member_count(new.household_id);
+  return new;
+end;
+$$;
+
+drop trigger if exists residents_sync_household_count on public.residents;
+create trigger residents_sync_household_count
+after insert or update of household_id on public.residents
+for each row execute function public.sync_household_count_from_resident();
+
+create or replace function public.sync_household_count_from_member()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old_household_id bigint;
+  v_new_household_id bigint;
+begin
+  if tg_op = 'DELETE' then
+    select coalesce(old.household_id, r.household_id) into v_old_household_id
+    from (select 1) x left join public.residents r on r.id = old.resident_id;
+    perform public.sync_household_member_count(v_old_household_id);
+    return old;
+  end if;
+  select coalesce(new.household_id, r.household_id) into v_new_household_id
+  from (select 1) x left join public.residents r on r.id = new.resident_id;
+  if tg_op = 'UPDATE' then
+    select coalesce(old.household_id, r.household_id) into v_old_household_id
+    from (select 1) x left join public.residents r on r.id = old.resident_id;
+    if v_old_household_id is distinct from v_new_household_id then
+      perform public.sync_household_member_count(v_old_household_id);
+    end if;
+  end if;
+  perform public.sync_household_member_count(v_new_household_id);
+  return new;
+end;
+$$;
+
+drop trigger if exists household_members_sync_household_count on public.household_members;
+create trigger household_members_sync_household_count
+after insert or update of household_id, full_name or delete on public.household_members
+for each row execute function public.sync_household_count_from_member();
+
+do $$
+declare
+  hh record;
+begin
+  for hh in select id from public.households loop
+    perform public.sync_household_member_count(hh.id);
+  end loop;
+end;
+$$;
 -- Comprehensive update (safe/idempotent after 007_id_cards.sql or 008_separation_of_duties.sql).
 -- Fixes & features:
 --   1. Mayor is Super Admin (full encode/edit/verify/approve/release/override/settings/audit power)
