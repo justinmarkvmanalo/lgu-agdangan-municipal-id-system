@@ -1498,7 +1498,7 @@ begin
   elsif v_role = 'mcr' then
     -- MCR VERIFIER: civil registry, identity, residency, household, verification docs & duplicate flags (NO medical/income/disaster data)
     select coalesce(jsonb_agg(
-      jsonb_build_object(
+      (jsonb_build_object(
         'id', r.id,
         'full_name', trim(concat_ws(' ', r.last_name || ',', r.first_name, r.middle_name, r.suffix)),
         'first_name', r.first_name, 'middle_name', r.middle_name, 'last_name', r.last_name, 'suffix', r.suffix,
@@ -1521,6 +1521,11 @@ begin
         'housing_ownership', r.housing_ownership, 'proof_of_residency', r.proof_of_residency,
         'registered_voter', r.registered_voter, 'contact_no', r.contact_no, 'email', r.email,
         'gov_id_type', r.gov_id_type, 'gov_id_number', r.gov_id_number,
+        'photo_path', r.photo_path,
+        'proof_of_residency_path', r.proof_of_residency_path,
+        'government_id_path', r.government_id_path,
+        'signature_path', r.signature_path
+      ) || jsonb_build_object(
         'household_id', r.household_id, 'household_code', h.household_code,
         'household_no', coalesce(r.household_no, 1),
         'is_household_head', r.is_household_head,
@@ -1529,10 +1534,6 @@ begin
           select jsonb_agg(jsonb_build_object('full_name',hm.full_name,'relation',hm.relation,'age',hm.age,'sex',hm.sex) order by hm.id)
           from public.household_members hm where hm.resident_id = r.id
         ), '[]'::jsonb),
-        'photo_path', r.photo_path,
-        'proof_of_residency_path', r.proof_of_residency_path,
-        'government_id_path', r.government_id_path,
-        'signature_path', r.signature_path,
         'encoded_by_name', r.encoded_by_name,
         'verified_by_name', r.verified_by_name, 'verification_date', r.verification_date,
         'approved_by_name', r.approved_by_name, 'approved_at', r.approved_at,
