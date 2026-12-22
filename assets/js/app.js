@@ -69,6 +69,7 @@
   let cameraFacing = "user";
   let capturedPhotoFile = null;
   let latestDupMatches = [];
+  let householdMemberLookup = [];
   let dupTimer = null;
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -1379,6 +1380,7 @@
         <button type="button" class="button button-muted" data-remove-hh-row style="padding:4px 10px;font-size:0.78rem">Remove</button>
       </div>
       <div class="field-grid">
+        <div class="field field-full"><label>Copy basic information from a listed household member (optional)</label><select name="hh_existing_member"><option value="">Select an existing household member</option>${householdMemberLookup.map((m, i) => `<option value="${i}">${escapeHtml(m.full_name)}${m.age !== null && m.age !== undefined && m.age !== "" ? ` · Age ${escapeHtml(m.age)}` : ""}</option>`).join("")}</select><p class="subtle">Copies the saved name and birth details. Relationship to the applicant stays editable.</p></div>
         <div class="field"><label>Full Name</label><input name="hh_name" type="text" value="${escapeHtml(memberData?.full_name || "")}"></div>
         <div class="field"><label>Relationship to Applicant</label>
           <select name="hh_relation">
@@ -1391,8 +1393,39 @@
       </div>`;
     if (memberData?.relation) div.querySelector('[name="hh_relation"]').value = memberData.relation;
     if (memberData?.sex) div.querySelector('[name="hh_sex"]').value = memberData.sex;
+    div.querySelector('[name="hh_existing_member"]')?.addEventListener("change", (e) => {
+      const source = householdMemberLookup[Number(e.target.value)];
+      if (!source) return;
+      div.querySelector('[name="hh_name"]').value = source.full_name || "";
+      div.querySelector('[name="hh_dob"]').value = source.date_of_birth || "";
+      div.querySelector('[name="hh_age"]').value = source.date_of_birth ? ageFromDob(source.date_of_birth) : (source.age ?? "");
+      div.querySelector('[name="hh_sex"]').value = source.sex || "";
+    });
     wrap.appendChild(div);
   };
+
+  async function loadHouseholdMemberLookup(householdId, excludeResidentId = null) {
+    if (!householdId) { householdMemberLookup = []; return; }
+    const raw = await rpc("get_household_by_id", { p_household_id: Number(householdId) });
+    const household = Array.isArray(raw) ? raw[0] : raw;
+    const encoded = (household?.residents || [])
+      .filter(r => String(r.id) !== String(excludeResidentId || ""))
+      .map(r => ({ full_name: r.full_name || r.name || "", date_of_birth: r.date_of_birth || "", age: r.age, sex: r.sex }));
+    const unencoded = (household?.other_members || [])
+      .map(m => ({ full_name: m.full_name || "", date_of_birth: m.date_of_birth || "", age: m.age, sex: m.sex }));
+    const seen = new Set();
+    householdMemberLookup = [...encoded, ...unencoded].filter(m => {
+      const key = String(m.full_name || "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    document.querySelectorAll('[data-household-row] select[name="hh_existing_member"]').forEach(select => {
+      const previous = select.value;
+      select.innerHTML = `<option value="">Select an existing household member</option>${householdMemberLookup.map((m, i) => `<option value="${i}">${escapeHtml(m.full_name)}${m.age !== null && m.age !== undefined && m.age !== "" ? ` · Age ${escapeHtml(m.age)}` : ""}</option>`).join("")}`;
+      if (previous && Number(previous) < householdMemberLookup.length) select.value = previous;
+    });
+  }
 
   function addPwdRow(data = null) {
     const wrap = document.getElementById("pwd-members-list");
@@ -1472,6 +1505,7 @@
 
     function resetFreshForm(presetHousehold = null) {
       form.reset();
+      householdMemberLookup = [];
       clearPhotoSelection();
       latestDupMatches = [];
       showEl("duplicate-warning-box", false);
@@ -1620,6 +1654,8 @@
         if (wrap) wrap.innerHTML = "";
       } else if (Number(get("household_no") || 1) < 2) {
         setVal("household_no", "2");
+        const head = document.getElementById("is-household-head"); if (head) head.checked = false;
+        if (get("relationship_to_head") === "Head") setVal("relationship_to_head", "");
       }
       syncHouseholdRows();
       applyRules();
@@ -1627,6 +1663,8 @@
     document.getElementById("add-household-row-btn")?.addEventListener("click", () => {
       const solo = document.getElementById("is-solo-household");
       if (solo) solo.checked = false;
+      const head = document.getElementById("is-household-head"); if (head) head.checked = false;
+      if (get("relationship_to_head") === "Head") setVal("relationship_to_head", "");
       window.addHouseholdRow();
       const rows = document.querySelectorAll("[data-household-row]").length;
       setVal("household_no", String(rows + 1));
@@ -1637,10 +1675,17 @@
       const existing = e.target.value === "existing";
       showEl("household-existing-wrap", existing);
       showEl("household-quick-add", existing && !!get("household_id"));
-      if (!existing) { setVal("household_id", ""); setVal("household_code", ""); }
+      if (!existing) {
+        setVal("household_id", ""); setVal("household_code", "");
+        householdMemberLookup = [];
+        document.querySelectorAll('[data-household-row] select[name="hh_existing_member"]').forEach(select => {
+          select.innerHTML = '<option value="">Select an existing household member</option>';
+        });
+      }
     });
     document.getElementById("is-household-head")?.addEventListener("change", (e) => {
       if (e.target.checked) setVal("relationship_to_head", "Head");
+      else if (get("relationship_to_head") === "Head") setVal("relationship_to_head", "");
     });
     document.getElementById("household-search-button")?.addEventListener("click", async () => {
       const box = document.getElementById("household-search-results");
@@ -1655,14 +1700,18 @@
         box.textContent = "Household search failed: " + (err.message || err);
       }
     });
-    document.getElementById("household-search-results")?.addEventListener("click", (e) => {
+    document.getElementById("household-search-results")?.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-household-select]");
       if (!btn) return;
       setVal("household_id", btn.getAttribute("data-household-select"));
       setVal("household_code", btn.getAttribute("data-household-code"));
       const solo = document.getElementById("is-solo-household"); if (solo) solo.checked = false;
+      const head = document.getElementById("is-household-head"); if (head) head.checked = false;
+      if (get("relationship_to_head") === "Head") setVal("relationship_to_head", "");
       const existingCount = Number(btn.getAttribute("data-household-count") || 1);
       setVal("household_no", String(existingCount + 1));
+      try { await loadHouseholdMemberLookup(get("household_id")); }
+      catch (err) { console.warn("Could not load existing household member details:", err.message || err); }
       showEl("household-quick-add", true);
       const note = document.getElementById("household-count-note");
       if (note) note.textContent = `Linked to household ${btn.getAttribute("data-household-code")} (${existingCount} existing member(s)). Add rows below only for unencoded members.`;
@@ -1688,6 +1737,7 @@
           p_sex: document.getElementById("quick-member-sex")?.value || null
         });
         st.textContent = `${fullName.trim()} added to household ${get("household_code")}.`;
+        await loadHouseholdMemberLookup(householdId);
         document.getElementById("quick-member-name").value = "";
         document.getElementById("quick-member-relation").value = "";
         document.getElementById("quick-member-dob").value = "";
@@ -1910,7 +1960,8 @@
       }
 
       // 14) Special evacuation gender + age rules
-      hideCheck('input[name="special_evacuation"][value="Women"]', isMale || (isSolo && isMinorUnder18));
+      // Women is an evacuation support category, not a resident eligibility field.
+      // Keep it available so staff can record household needs for any applicant.
       hideCheck('input[name="special_evacuation"][value="Pregnant Woman"]', isMale || (ageNum !== null && (ageNum < 10 || ageNum > 49)));
       hideCheck('input[name="special_evacuation"][value="Child / Children"]', isSolo && ageNum !== null && ageNum >= 18);
       hideCheck('input[name="special_evacuation"][value="Senior Citizen"]', isSolo && !isSenior);
@@ -2070,8 +2121,10 @@
           escapeHtml(`Resident saved.${dupNotice} Municipal ID: ${payload.municipal_id_no} | Ref: ${payload.registration_reference_no}${savedCode ? ` | Household: ${savedCode}` : ""}${warn}`) + hhAction,
           (warn || latestDupMatches.length) ? "warning" : "success"
         );
-        document.getElementById("add-another-hh-member-btn")?.addEventListener("click", () => {
+        document.getElementById("add-another-hh-member-btn")?.addEventListener("click", async () => {
           resetFreshForm(lastSavedHousehold);
+          try { await loadHouseholdMemberLookup(lastSavedHousehold?.id); }
+          catch (err) { console.warn("Could not load existing household member details:", err.message || err); }
           document.getElementById("resident-modal")?.classList.remove("hidden");
           document.body.classList.add("modal-open");
         });
@@ -2402,6 +2455,8 @@
           showEl("household-existing-wrap", true);
           showEl("household-quick-add", true);
         } catch {}
+        try { await loadHouseholdMemberLookup(rec.household_id, rec.id); }
+        catch (err) { console.warn("Could not load existing household member details:", err.message || err); }
       } else {
         set("household_mode", "new");
         showEl("household-existing-wrap", false);

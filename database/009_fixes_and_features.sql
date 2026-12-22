@@ -1061,6 +1061,8 @@ begin
     'id', r.id,
     'municipal_id_no', r.municipal_id_no,
     'name', trim(concat_ws(' ', r.last_name || ',', r.first_name, r.middle_name, r.suffix)),
+    'full_name', trim(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix)),
+    'date_of_birth', r.date_of_birth,
     'age', r.age,
     'sex', r.sex,
     'verification_status', r.verification_status,
@@ -1145,7 +1147,6 @@ declare
   v_role public.app_role;
   v_old public.residents%rowtype;
   v_hh public.households%rowtype;
-  v_other_count int;
   v_make_head boolean := coalesce(p_is_household_head, false);
   v_rel text := nullif(btrim(coalesce(p_relationship_to_head,'')), '');
   v_new_head_id bigint;
@@ -1159,16 +1160,9 @@ begin
   select * into v_hh from public.households where id = p_household_id;
   if not found then raise exception 'Household not found.'; end if;
 
-  -- Count other residents already in target household
-  select count(*)::int into v_other_count
-  from public.residents
-  where household_id = p_household_id and id <> p_resident_id;
-
-  -- Solo / first member in household automatically becomes head!
-  if v_other_count = 0 and (v_hh.head_resident_id is null or v_hh.head_resident_id = p_resident_id) then
-    v_make_head := true;
-    v_rel := 'Head';
-  elsif v_make_head and v_rel is null then
+  -- A resident becomes head only when explicitly selected in the form.
+  -- The first encoded family member is not necessarily the household head.
+  if v_make_head and v_rel is null then
     v_rel := 'Head';
   elsif not v_make_head and v_rel = 'Head' then
     v_make_head := true;
@@ -1193,6 +1187,10 @@ begin
     set is_household_head = false,
         relationship_to_head = case when relationship_to_head = 'Head' then 'Other Relative' else relationship_to_head end
     where household_id = p_household_id and id <> p_resident_id and is_household_head = true;
+  elsif v_hh.head_resident_id = p_resident_id then
+    update public.households
+    set head_resident_id = null, updated_by = auth.uid()
+    where id = p_household_id;
   end if;
 
   update public.residents
