@@ -1538,7 +1538,7 @@ begin
         'verified_by_name', r.verified_by_name, 'verification_date', r.verification_date,
         'approved_by_name', r.approved_by_name, 'approved_at', r.approved_at,
         'released_by_name', r.released_by_name, 'released_at', r.released_at
-      ) order by r.possible_duplicate desc, r.last_name, r.first_name
+      )) order by r.possible_duplicate desc, r.last_name, r.first_name
     ), '[]'::jsonb) into v_result
     from public.residents r
     left join public.households h on h.id = r.household_id;
