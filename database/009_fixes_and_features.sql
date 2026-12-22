@@ -1201,12 +1201,15 @@ begin
   set household_id = p_household_id
   where resident_id = p_resident_id;
 
-  -- Remove this person's unencoded copy only from the target household; the
-  -- resident record is now the authoritative entry for them in this household.
+  -- Remove this person's unencoded copy from the target household, including
+  -- older rows attached through a resident whose household_id is set.
   delete from public.household_members hm
   using public.residents r
   where r.id = p_resident_id
-    and hm.household_id = p_household_id
+    and (hm.household_id = p_household_id or hm.resident_id in (
+      select household_resident.id from public.residents household_resident
+      where household_resident.household_id = p_household_id
+    ))
     and public.household_name_key(hm.full_name)
         = public.household_name_key(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix));
 
