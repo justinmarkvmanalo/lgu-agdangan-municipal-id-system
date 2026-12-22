@@ -78,6 +78,15 @@
       .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/u).filter(Boolean).sort().join(" ");
   }
 
+  function householdNamesMatch(left, right) {
+    const a = householdNameKey(left).split(" ").filter(Boolean);
+    const b = householdNameKey(right).split(" ").filter(Boolean);
+    return a.length > 0 && a.length === b.length && a.every((word, i) => {
+      const other = b[i];
+      return word === other || (word.length === 1 && other.startsWith(word)) || (other.length === 1 && word.startsWith(other));
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     bindBurger();
     bindLogin();
@@ -1419,11 +1428,11 @@
       .map(r => ({ full_name: r.full_name || r.name || "", date_of_birth: r.date_of_birth || "", age: r.age, sex: r.sex, is_encoded: true }));
     const unencoded = (household?.other_members || [])
       .map(m => ({ full_name: m.full_name || "", date_of_birth: m.date_of_birth || "", age: m.age, sex: m.sex, is_encoded: false }));
-    const seen = new Set();
+    const seen = [];
     householdMemberLookup = [...encoded, ...unencoded].filter(m => {
       const key = householdNameKey(m.full_name);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
+      if (!key || seen.some(name => householdNamesMatch(name, m.full_name))) return false;
+      seen.push(m.full_name);
       return true;
     });
     document.querySelectorAll('[data-household-row] select[name="hh_existing_member"]').forEach(select => {
@@ -1801,7 +1810,7 @@
     function updateSelectedHouseholdSize() {
       if (selectedHouseholdExistingCount === null || get("household_mode") !== "existing") return;
       const nameKey = householdNameKey([get("first_name"), get("middle_name"), get("last_name"), get("suffix")].join(" "));
-      const replacesListedMember = !!nameKey && householdMemberLookup.some(m => !m.is_encoded && householdNameKey(m.full_name) === nameKey);
+      const replacesListedMember = !!nameKey && householdMemberLookup.some(m => !m.is_encoded && householdNamesMatch(m.full_name, nameKey));
       setVal("household_no", String(selectedHouseholdExistingCount + (replacesListedMember ? 0 : 1)));
       syncHouseholdRows();
     }

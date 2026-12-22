@@ -21,6 +21,31 @@ as $$
   where word <> '';
 $$;
 
+-- Match normalized names even when one entry uses a middle initial and the
+-- other has the full middle name (for example, "Adreian U. Chavenia").
+create or replace function public.household_names_match(p_left text, p_right text)
+returns boolean
+language sql
+immutable
+as $$
+  with names as (
+    select string_to_array(public.household_name_key(p_left), ' ') as left_words,
+           string_to_array(public.household_name_key(p_right), ' ') as right_words
+  )
+  select cardinality(left_words) > 0
+     and cardinality(left_words) = cardinality(right_words)
+     and not exists (
+       select 1
+       from generate_subscripts(left_words, 1) as indexes(i)
+       where left_words[i] <> right_words[i]
+         and not (
+           (length(left_words[i]) = 1 and left(right_words[i], 1) = left_words[i])
+           or (length(right_words[i]) = 1 and left(left_words[i], 1) = right_words[i])
+         )
+     )
+  from names;
+$$;
+
 -- Keep household_no as the shared household size (minimum 1), including
 -- encoded residents and distinct unencoded household members.
 create or replace function public.sync_household_member_count(p_household_id bigint)
@@ -45,8 +70,9 @@ begin
        and not exists (
          select 1 from public.residents r
          where r.household_id = p_household_id
-           and public.household_name_key(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix))
-               = public.household_name_key(hm.full_name)
+           and public.household_names_match(
+             concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix), hm.full_name
+           )
        )
     )
   ) into v_count;
@@ -1009,8 +1035,9 @@ begin
           and not exists (
             select 1 from public.residents r3
             where r3.household_id = h.id
-              and public.household_name_key(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix))
-                  = public.household_name_key(hm.full_name)
+              and public.household_names_match(
+                concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix), hm.full_name
+              )
           )
       ) as unenc_count
     from public.households h
@@ -1100,8 +1127,9 @@ begin
       and not exists (
         select 1 from public.residents r3
         where r3.household_id = p_household_id
-          and public.household_name_key(concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix))
-              = public.household_name_key(hm.full_name)
+          and public.household_names_match(
+            concat_ws(' ', r3.first_name, r3.middle_name, r3.last_name, r3.suffix), hm.full_name
+          )
       )
     order by public.household_name_key(hm.full_name), hm.id
   ) sub;
@@ -1210,8 +1238,9 @@ begin
       select household_resident.id from public.residents household_resident
       where household_resident.household_id = p_household_id
     ))
-    and public.household_name_key(hm.full_name)
-        = public.household_name_key(concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix));
+    and public.household_names_match(
+      hm.full_name, concat_ws(' ', r.first_name, r.middle_name, r.last_name, r.suffix)
+    );
 
   if v_make_head then
     update public.households
@@ -1466,8 +1495,9 @@ begin
              ))
              and btrim(coalesce(hm.full_name,'')) <> ''
              and not exists (select 1 from public.residents er where er.household_id = r.household_id
-               and public.household_name_key(concat_ws(' ', er.first_name, er.middle_name, er.last_name, er.suffix))
-                   = public.household_name_key(hm.full_name))
+               and public.household_names_match(
+                 concat_ws(' ', er.first_name, er.middle_name, er.last_name, er.suffix), hm.full_name
+               ))
           )) end,
         'is_household_head', r.is_household_head,
         'relationship_to_head', r.relationship_to_head,
