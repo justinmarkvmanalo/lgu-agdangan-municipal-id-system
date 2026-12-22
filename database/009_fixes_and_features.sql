@@ -1,4 +1,10 @@
 -- 009_fixes_and_features.sql
+-- Turok sa Alaga is pet anti-rabies vaccination managed by Agriculture.
+update public.service_types
+set name = 'Turok sa Alaga (Pet Anti-Rabies Vaccination)',
+    office = 'agriculture',
+    notes = 'Pet vaccination service handled by Agriculture; once every 12 months per animal.'
+where code = 'turok_alaga';
 -- Comprehensive update (safe/idempotent after 007_id_cards.sql or 008_separation_of_duties.sql).
 -- Fixes & features:
 --   1. Mayor is Super Admin (full encode/edit/verify/approve/release/override/settings/audit power)
@@ -1337,6 +1343,16 @@ begin
         'citizenship', r.citizenship, 'contact_no', r.contact_no,
         'household_id', r.household_id, 'household_code', h.household_code,
         'household_no', coalesce(r.household_no, 1),
+        'household_member_count', case when r.household_id is null then greatest(1, coalesce(r.household_no, 1)) else greatest(1,
+          (select count(*) from public.residents hr where hr.household_id = r.household_id) +
+          (select count(distinct lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
+           from public.household_members hm where hm.household_id = r.household_id
+             and btrim(coalesce(hm.full_name,'')) <> ''
+             and not exists (select 1 from public.residents er where er.household_id = r.household_id
+               and lower(regexp_replace(concat_ws(' ', er.first_name, er.middle_name, er.last_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
+             and not exists (select 1 from public.residents er where er.household_id = r.household_id
+               and lower(regexp_replace(concat_ws(' ', er.first_name, er.last_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(hm.full_name), '\s+', ' ', 'g')))
+          )) end,
         'is_household_head', r.is_household_head,
         'relationship_to_head', r.relationship_to_head,
         'possible_duplicate', r.possible_duplicate,

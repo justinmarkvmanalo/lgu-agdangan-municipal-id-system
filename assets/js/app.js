@@ -28,7 +28,7 @@
     { code: "aics_educational", name: "AICS – Educational", office: "mswdo" },
     { code: "lgu_burial", name: "LGU Burial Assistance", office: "mswdo" },
     { code: "lingap_masa_medicine", name: "Free Medicines (Lingap sa Masa)", office: "mho" },
-    { code: "turok_alaga", name: "Turok sa Alaga (Anti-Rabies)", office: "mho" },
+    { code: "turok_alaga", name: "Turok sa Alaga (Pet Anti-Rabies Vaccination)", office: "agriculture" },
     { code: "seeds_fertilizer", name: "Seeds/Fertilizer Assistance", office: "agriculture" },
     { code: "relief_goods", name: "Relief Goods", office: "mdrrmo" }
   ];
@@ -253,7 +253,7 @@
       console.warn("get_role_residents unavailable, falling back to get_residents_overview:", e.message || e);
       try {
         const data = await rpc("get_residents_overview");
-        showStatus(statusId, "Loaded basic resident overview. Run database/009_fixes_and_features.sql in Supabase SQL Editor to enable full role-scoped data, duplicate detection, and updated household grouping.", "warning");
+        showStatus(statusId, `Loaded basic resident overview because get_role_residents failed: ${e.message || e}. If this RPC is missing, run database/009_fixes_and_features.sql in Supabase SQL Editor; otherwise check the RPC permissions and database error.`, "warning");
         return normalizeRoleRows(Array.isArray(data) ? data : []);
       } catch (e2) {
         console.error(e2);
@@ -275,6 +275,7 @@
       verification: r.verification_status || "Pending Verification",
       registration: r.registration_status || "Pending Verification",
       household_no: Math.max(1, Number(r.household_no || 1)),
+      household_member_count: Number(r.household_member_count || r.member_count || 0) || null,
       possible_duplicate: !!r.possible_duplicate,
       last_service: r.last_service || "-"
     }));
@@ -293,8 +294,9 @@
   }
   function hhCell(r, clickable) {
     const code = r.household_code || "";
-    const isSolo = Number(r.household_no || 1) === 1;
-    const tag = isSolo ? `<span class="badge solo" style="margin-top:3px">Solo (1)</span>` : `<div class="muted">${Number(r.household_no || 1)} members</div>`;
+    const memberCount = Number(r.household_member_count || r.household_no || 1);
+    const isSolo = memberCount <= 1;
+    const tag = isSolo ? `<span class="badge solo" style="margin-top:3px">Solo (1)</span>` : `<div class="muted">${memberCount} members</div>`;
     if (clickable && r.household_id && code) {
       return `<button type="button" class="button button-muted" style="padding:4px 8px;font-size:0.78rem" data-view-household="${r.household_id}">${escapeHtml(code)}</button>${tag}`;
     }
@@ -1660,7 +1662,7 @@
       setVal("household_code", btn.getAttribute("data-household-code"));
       const solo = document.getElementById("is-solo-household"); if (solo) solo.checked = false;
       const existingCount = Number(btn.getAttribute("data-household-count") || 1);
-      setVal("household_no", String(Math.max(2, existingCount + 1)));
+      setVal("household_no", String(existingCount + 1));
       showEl("household-quick-add", true);
       const note = document.getElementById("household-count-note");
       if (note) note.textContent = `Linked to household ${btn.getAttribute("data-household-code")} (${existingCount} existing member(s)). Add rows below only for unencoded members.`;
@@ -1759,6 +1761,11 @@
       const isMinorUnder18 = ageNum !== null && ageNum < 18;
       const isSenior = ageNum !== null && ageNum >= 60;
       const isSolo = Number(get("household_no") || 1) === 1;
+
+      ["svc_aics_medical", "svc_aics_burial", "svc_aics_transport", "svc_aics_food", "svc_aics_educ"].forEach(prefix => {
+        const details = form.querySelector(`[data-service-details="${prefix}"]`);
+        if (details) details.style.display = get(`${prefix}_received`) === "Yes" ? "" : "none";
+      });
 
       // 1) Civil status: hide for child under 15 (auto Single)
       showEl("civil-status-wrap", !isChildUnder15);
@@ -1967,6 +1974,9 @@
       applyRules();
       if (["street", "barangay", "municipality", "province"].includes(e.target.name)) composeAddress();
       if (["first_name", "middle_name", "last_name", "date_of_birth", "gov_id_number", "philhealth_no", "contact_no"].includes(e.target.name)) scheduleDupCheck();
+    });
+    form.querySelectorAll('[name$="_received"]').forEach(select => {
+      select.addEventListener("change", applyRules);
     });
     syncHouseholdRows();
     applyRules();

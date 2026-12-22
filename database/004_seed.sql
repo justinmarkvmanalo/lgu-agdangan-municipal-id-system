@@ -12,7 +12,7 @@ values
 ('aics_educational','AICS - Educational','mswdo','months',3,false,null,'Once every 3 months per type of assistance.'),
 ('lingap_masa_medicine','Free Medicines (Lingap sa Masa)','mho','months',3,true,'aics_medical','Once every 3 months. Not eligible if resident has already received AICS Medical assistance for the same medicine.'),
 ('lgu_burial','LGU Burial Assistance','mswdo','per_deceased_relative',null,false,null,'Once per deceased relative.'),
-('turok_alaga','Turok sa Alaga (Anti-Rabies)','mho','per_animal_12_months',12,false,null,'Once every 12 months per animal.'),
+('turok_alaga','Turok sa Alaga (Pet Anti-Rabies Vaccination)','agriculture','per_animal_12_months',12,false,null,'Pet vaccination service handled by Agriculture; once every 12 months per animal.'),
 ('seeds_fertilizer','Seeds/Fertilizer Assistance','agriculture','per_season',null,false,null,'Once per season.'),
 ('relief_goods','Relief Goods','mdrrmo','per_disaster',null,false,null,'Once per disaster.')
 on conflict (code) do update set
