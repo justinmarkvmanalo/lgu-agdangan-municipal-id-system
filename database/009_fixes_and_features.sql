@@ -1669,12 +1669,23 @@ begin
         'financial_support_source', r.financial_support_source,
         'sector_membership', r.sector_membership, 'organization_name', r.organization_name,
         'last_service', (
-          select st.name || ' (' || case when t.status = 'received'
-            then to_char(t.service_date,'YYYY-MM-DD') else 'Not Yet Received' end || ')'
-          from public.service_transactions t
-          join public.service_types st on st.id = t.service_type_id
-          where t.resident_id = r.id and t.office = 'mswdo'
-          order by t.service_date desc, t.id desc limit 1
+          select recent.service_label
+          from (
+            select st.name || ' (' || case when t.status = 'received'
+              then to_char(t.service_date,'YYYY-MM-DD') else 'Not Yet Received' end || ')' as service_label,
+              t.service_date as service_date, 1 as source_rank, t.id as record_id
+            from public.service_transactions t
+            join public.service_types st on st.id = t.service_type_id
+            where t.resident_id = r.id and t.office = 'mswdo'
+            union all
+            select st.name || ' (' || to_char(d.date_last_received,'YYYY-MM-DD') || ')' as service_label,
+              d.date_last_received as service_date, 0 as source_rank, d.id as record_id
+            from public.service_declarations d
+            join public.service_types st on st.code = d.service_code and st.office = 'mswdo'
+            where d.resident_id = r.id and d.received = true and d.date_last_received is not null
+          ) recent
+          order by recent.service_date desc, recent.source_rank desc, recent.record_id desc
+          limit 1
         ),
         'service_declarations', coalesce((
           select jsonb_agg(jsonb_build_object(

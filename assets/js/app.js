@@ -1842,9 +1842,12 @@
       const isSenior = ageNum !== null && ageNum >= 60;
       const isSolo = Number(get("household_no") || 1) === 1;
 
-      ["svc_aics_medical", "svc_aics_burial", "svc_aics_transport", "svc_aics_food", "svc_aics_educ"].forEach(prefix => {
+      Object.values(SVC_PREFIX_MAP).forEach(prefix => {
         const details = form.querySelector(`[data-service-details="${prefix}"]`);
-        if (details) details.style.display = get(`${prefix}_received`) === "Yes" ? "" : "none";
+        if (!details) return;
+        const received = get(`${prefix}_received`) === "Yes";
+        details.style.display = received ? "" : "none";
+        if (!received) details.querySelectorAll("input, select, textarea").forEach(field => { field.value = ""; });
       });
 
       // 1) Civil status: hide for child under 15 (auto Single)
