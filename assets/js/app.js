@@ -26,6 +26,7 @@
     { code: "aics_transportation", name: "AICS – Transportation", office: "mswdo" },
     { code: "aics_food", name: "AICS – Food", office: "mswdo" },
     { code: "aics_educational", name: "AICS – Educational", office: "mswdo" },
+    { code: "scholarship", name: "Scholarship / Educational Assistance", office: "mswdo" },
     { code: "lgu_burial", name: "LGU Burial Assistance", office: "mswdo" },
     { code: "lingap_masa_medicine", name: "Free Medicines (Lingap sa Masa)", office: "mho" },
     { code: "turok_alaga", name: "Turok sa Alaga (Pet Anti-Rabies Vaccination)", office: "agriculture" },
@@ -1197,8 +1198,9 @@
     const dateEl = document.getElementById("mark-service-date");
     if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
     const select = document.getElementById("mark-service-code");
-    if (select && role === "mayor") {
-      select.innerHTML = ALL_SERVICES.map(s => `<option value="${s.code}">${escapeHtml(s.name)} (${s.office.toUpperCase()})</option>`).join("");
+    if (select) {
+      select.innerHTML = ALL_SERVICES.filter(s => role === "mayor" || s.office === role)
+        .map(s => `<option value="${s.code}">${escapeHtml(s.name)}${role === "mayor" ? ` (${s.office.toUpperCase()})` : ""}</option>`).join("");
     }
     syncMarkModalFields();
     modal.classList.remove("hidden");

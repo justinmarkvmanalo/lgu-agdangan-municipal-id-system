@@ -10,6 +10,7 @@ values
 ('aics_transportation','AICS - Transportation','mswdo','months',3,false,null,'Once every 3 months per type of assistance.'),
 ('aics_food','AICS - Food','mswdo','months',3,false,null,'Once every 3 months per type of assistance.'),
 ('aics_educational','AICS - Educational','mswdo','months',3,false,null,'Once every 3 months per type of assistance.'),
+('scholarship','Scholarship / Educational Assistance','mswdo','none',null,false,null,'Record actual scholarship or educational assistance distributions.'),
 ('lingap_masa_medicine','Free Medicines (Lingap sa Masa)','mho','months',3,true,'aics_medical','Once every 3 months. Not eligible if resident has already received AICS Medical assistance for the same medicine.'),
 ('lgu_burial','LGU Burial Assistance','mswdo','per_deceased_relative',null,false,null,'Once per deceased relative.'),
 ('turok_alaga','Turok sa Alaga (Pet Anti-Rabies Vaccination)','agriculture','per_animal_12_months',12,false,null,'Pet vaccination service handled by Agriculture; once every 12 months per animal.'),

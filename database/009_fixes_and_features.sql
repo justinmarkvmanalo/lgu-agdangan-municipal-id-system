@@ -6,6 +6,19 @@ set name = 'Turok sa Alaga (Pet Anti-Rabies Vaccination)',
     notes = 'Pet vaccination service handled by Agriculture; once every 12 months per animal.'
 where code = 'turok_alaga';
 
+insert into public.service_types (code, name, office, interval_type, interval_months, requires_same_medicine_check, blocks_same_medicine_code, notes)
+values ('scholarship', 'Scholarship / Educational Assistance', 'mswdo', 'none', null, false, null,
+        'Record actual scholarship or educational assistance distributions.')
+on conflict (code) do update set
+  name = excluded.name,
+  office = excluded.office,
+  interval_type = excluded.interval_type,
+  interval_months = excluded.interval_months,
+  requires_same_medicine_check = excluded.requires_same_medicine_check,
+  blocks_same_medicine_code = excluded.blocks_same_medicine_code,
+  notes = excluded.notes,
+  is_active = true;
+
 -- Normalize name order and punctuation so an encoded resident replaces the
 -- same person previously entered as an unencoded household member.
 create or replace function public.household_name_key(p_name text)
@@ -1656,10 +1669,11 @@ begin
         'financial_support_source', r.financial_support_source,
         'sector_membership', r.sector_membership, 'organization_name', r.organization_name,
         'last_service', (
-          select st.name || ' (' || to_char(t.service_date,'YYYY-MM-DD') || ')'
+          select st.name || ' (' || case when t.status = 'received'
+            then to_char(t.service_date,'YYYY-MM-DD') else 'Not Yet Received' end || ')'
           from public.service_transactions t
           join public.service_types st on st.id = t.service_type_id
-          where t.resident_id = r.id and t.status = 'received' and t.office = 'mswdo'
+          where t.resident_id = r.id and t.office = 'mswdo'
           order by t.service_date desc, t.id desc limit 1
         ),
         'service_declarations', coalesce((
