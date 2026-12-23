@@ -169,21 +169,32 @@
             </div>
             <div style="margin-top:14px">
               <label class="card-label" style="display:block;margin-bottom:8px">Household Information</label>
-              <p class="subtle">If the applicant is the <strong>only one in the family / living alone</strong>, check the box below (Household No. = 1, applicant is Head of Household). Otherwise, enter total members including the applicant.</p>
+              <p class="subtle"><strong>Encoder note:</strong> Ask first how many <strong>kitchen / lutuan</strong> are in the house. Household grouping is based on the kitchen/lutuan (people who share the same kitchen are usually one household). Then ask how many members are in that household.</p>
+              <p class="subtle" style="margin-top:4px">If the applicant is the <strong>only one in the family / living alone</strong>, check the box below (Household No. = 1, applicant is Head of Household). Otherwise, enter total members including the applicant.</p>
               <div class="field-grid" style="margin:10px 0;padding:12px;border:1px solid #dbe5d8;border-radius:12px;background:#fbfdf9">
-                <div class="field field-full">
-                  <label class="checkbox-inline"><input type="checkbox" id="is-solo-household" name="is_solo_household" checked> <span><strong>Solo Household / Only one in the family</strong> (living alone, Household No. = 1)</span></label>
+                <div class="field">
+                  <label>How many kitchen / lutuan in the house?</label>
+                  <input name="kitchen_count" id="kitchen_count" type="number" min="1" placeholder="e.g., 1">
+                  <p class="subtle" style="margin-top:4px">Use this to confirm the correct household group.</p>
                 </div>
                 <div class="field">
-                  <label>Number of Household Members (including applicant)</label>
+                  <label>How many members in this household? (including applicant)</label>
                   <input name="household_no" id="household_no" type="number" min="1" value="1">
+                </div>
+                <div class="field field-full">
+                  <label class="checkbox-inline"><input type="checkbox" id="is-solo-household" name="is_solo_household" checked> <span><strong>Solo Household / Only one in the family</strong> (living alone, Household No. = 1)</span></label>
                 </div>
                 <div class="field">
                   <label>Household Group</label>
                   <select name="household_mode" id="household-mode">
                     <option value="new">Create new household ID for this family</option>
-                    <option value="existing">Use existing household ID</option>
+                    <option value="existing">Use existing household ID (add missed member)</option>
                   </select>
+                </div>
+                <div class="field">
+                  <label>Household ID</label>
+                  <input name="household_code" id="household-code" readonly placeholder="Auto-assigned on save">
+                  <input type="hidden" name="household_id" id="household-id">
                 </div>
                 <div class="field field-full" id="household-existing-wrap" style="display:none">
                   <label>Find Existing Household</label>
@@ -194,31 +205,27 @@
                   <div id="household-search-results" class="subtle" style="margin-top:8px"></div>
                 </div>
                 <div class="field">
-                  <label>Household ID</label>
-                  <input name="household_code" id="household-code" readonly placeholder="Auto-assigned on save">
-                  <input type="hidden" name="household_id" id="household-id">
-                </div>
-                <div class="field">
-                  <label>Relationship to Household Head</label>
+                  <label>Relationship of this applicant to Household Head</label>
                   <select name="relationship_to_head" id="relationship-to-head">
-                    <option value="">Select</option><option value="Head">Head</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option>
+                    <option value="">Select relationship</option><option value="Head">Head (this person is the head)</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option>
                   </select>
                 </div>
-                <div class="field field-full">
-                  <label class="checkbox-inline"><input type="checkbox" name="is_household_head" id="is-household-head"> <span>This applicant is the household head (select only if this person is the head)</span></label>
+                <div class="field">
+                  <label class="checkbox-inline" style="margin-top:28px"><input type="checkbox" name="is_household_head" id="is-household-head"> <span>This applicant is the household head</span></label>
                 </div>
                 <div class="field field-full">
                   <p class="subtle" id="household-count-note">Solo household: 1 member total (the applicant is the head of this household).</p>
-                  <p class="subtle" style="margin-top:4px">Use one Household ID for every encoded family member. If a member was missed, encode that person later and select the same Household ID. For members without a full resident record, use "Add unencoded member to this household".</p>
+                  <p class="subtle" style="margin-top:4px"><strong>Easy flow:</strong> Encode one member first (example: brother). After saving, open that household and use the <strong>Encode</strong> button beside an unencoded member name to continue. The form will pre-fill name, relationship, birthdate, age, and sex.</p>
                 </div>
                 <div class="field field-full" id="household-quick-add" style="display:none;border-top:1px solid #dbe5d8;padding-top:10px;margin-top:4px">
-                  <label>Add unencoded member to this household</label>
+                  <label>Add unencoded member to this household (quick note only)</label>
+                  <p class="subtle" style="margin:0 0 8px">Use this if the member has no full resident record yet. You can encode their full record later using the <strong>Encode</strong> button in the Household Group view.</p>
                   <div class="field-grid">
                     <div class="field"><input id="quick-member-name" placeholder="Full name"></div>
                     <div class="field"><select id="quick-member-relation"><option value="">Relationship</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Grandparent</option><option>Grandchild</option><option>Other Relative</option><option>Non-Relative</option></select></div>
-                    <div class="field"><input id="quick-member-dob" type="date"></div>
+                    <div class="field"><input id="quick-member-dob" type="date" placeholder="Date of birth"></div>
                     <div class="field"><select id="quick-member-sex"><option value="">Sex</option><option>Male</option><option>Female</option><option>LGBTQIA+</option></select></div>
-                    <div class="field"><button type="button" class="button button-muted" id="add-quick-member">Add Member</button></div>
+                    <div class="field"><button type="button" class="button button-muted" id="add-quick-member">Add Unencoded Member</button></div>
                   </div>
                   <div id="quick-member-status" class="subtle" style="margin-top:6px"></div>
                 </div>
@@ -240,7 +247,21 @@
                 <select name="sector_membership"><option value="">Select</option><option>Farmers Sector</option><option>Fisherfolk Sector</option><option>Senior Citizens Sector</option><option>PWD Sector</option><option>Women's Sector</option><option>Youth Sector</option><option>None</option><option>Other Sector</option></select>
               </div>
               <div class="field"><label>10. Name of Organization / Association (if applicable)</label><input name="organization_name"></div>
-              <div class="field"><label>Type of Organization</label><select name="organization_type"><option value="">Select</option><option>People's Organization</option><option>Cooperative</option><option>Government Organization / Office</option></select></div>
+              <div class="field"><label>Type of Organization</label>
+                <select name="organization_type">
+                  <option value="">Select</option>
+                  <option>People's Organization</option>
+                  <option>Cooperative</option>
+                  <option>NGO / Non-Government Organization</option>
+                  <option>Civil Society Organization</option>
+                  <option>Faith-Based Organization</option>
+                  <option>Government Organization / Office</option>
+                  <option>School / Academic Organization</option>
+                  <option>Private Company / Employer</option>
+                  <option>Barangay-Based Organization</option>
+                  <option>Other</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -254,7 +275,10 @@
               <div class="field"><label>Municipality/City</label><input name="municipality" id="municipality" value="Agdangan"></div>
               <div class="field"><label>Province</label><input name="province" id="province" value="Quezon"></div>
               <div class="field field-full"><label>Current Complete Address (auto-combined, editable)</label><input name="current_address" id="current-address" placeholder="House No./Street, Barangay, Agdangan, Quezon" required></div>
-              <div class="field field-full"><label>Permanent Address</label><input name="permanent_address" id="permanent-address" placeholder="Same as current or specify"></div>
+              <div class="field field-full"><label>Permanent Address</label>
+                <label class="checkbox-inline" style="margin:6px 0 8px"><input type="checkbox" id="same-as-current-address"> <span>Same as current address</span></label>
+                <input name="permanent_address" id="permanent-address" placeholder="Same as current or specify">
+              </div>
               <div class="field"><label>12. Date Started Residing (if known)</label><input name="date_started_residing" id="date_started_residing" type="date"></div>
               <div class="field"><label>Length of Residency (Years, auto)</label><input name="years_residing" type="number" min="0" readonly></div>
               <div class="field"><label>Length of Residency (Months, auto)</label><input name="months_residing" type="number" min="0" max="11" readonly></div>
@@ -286,7 +310,7 @@
             <h4>D. Social Services &amp; Education</h4>
             <div class="field-grid">
               <div class="field"><label>Do you have PhilHealth?</label><select name="has_philhealth" id="has-philhealth"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
-              <div class="field" id="philhealth-no-wrap" style="display:none"><label>PhilHealth No.</label><input name="philhealth_no"></div>
+              <div class="field" id="philhealth-no-wrap" style="display:none"><label>PhilHealth No. (optional)</label><input name="philhealth_no" placeholder="Optional"></div>
               <div class="field" id="philhealth-category-wrap" style="display:none"><label>PhilHealth Category</label><select name="philhealth_category"><option value="">Select</option><option>Member</option><option>Dependent</option><option>Indigent</option><option>Sponsored</option></select></div>
             </div>
             <div class="field-grid" style="margin-top:10px">
@@ -381,7 +405,23 @@
 
             <div class="field-grid" style="margin-top:12px">
               <div class="field"><label>22. Highest Educational Attainment</label>
-                <select name="educational_attainment"><option value="">Select</option><option>Elementary</option><option>Junior High School</option><option>Senior High School</option><option>College</option><option>Vocational / Technical</option><option>Postgraduate</option><option>No Formal Education</option><option>Other</option></select>
+                <select name="educational_attainment">
+                  <option value="">Select</option>
+                  <option>No Formal Education</option>
+                  <option>Elementary (Undergraduate)</option>
+                  <option>Elementary Graduate</option>
+                  <option>Junior High School (Undergraduate)</option>
+                  <option>Junior High School Graduate</option>
+                  <option>Senior High School (Undergraduate)</option>
+                  <option>Senior High School Graduate</option>
+                  <option>Vocational / Technical (Undergraduate)</option>
+                  <option>Vocational / Technical Graduate</option>
+                  <option>College (Undergraduate)</option>
+                  <option>College Graduate</option>
+                  <option>Postgraduate (Undergraduate)</option>
+                  <option>Postgraduate Graduate / Master's / Doctorate</option>
+                  <option>Other</option>
+                </select>
               </div>
               <div class="field"><label>23. Current Enrollment Status</label><select name="enrolled"><option value="">Select</option><option>Not Enrolled</option><option>Enrolled</option></select></div>
             </div>
@@ -487,7 +527,13 @@
               <div class="field"><label>33. Nutrition Assessment Status</label>
                 <select name="nutrition_status"><option value="">Select</option><option>Normal Nutritional Status</option><option>Underweight</option><option>Wasting</option><option>Stunting</option><option>Overweight</option><option>Obesity</option><option>At Risk of Malnutrition</option><option>Other</option></select>
               </div>
-              <div class="field"><label>Height (cm)</label><input name="height_cm" type="number" step="0.1"></div>
+              <div class="field"><label>Height (cm)</label>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input name="height_cm" id="height_cm" type="number" step="0.1" placeholder="cm" style="flex:1">
+                  <input id="height_ft" type="number" step="0.1" min="0" placeholder="ft" style="width:90px" title="Feet (auto-converts to cm)">
+                </div>
+                <p class="subtle" style="margin-top:4px">You can enter feet (ft) and it will auto-convert to cm.</p>
+              </div>
               <div class="field"><label>Weight (kg)</label><input name="weight_kg" type="number" step="0.1"></div>
               <div class="field"><label>BMI (auto)</label><input name="bmi" id="bmi" type="number" step="0.01" readonly></div>
             </div>
@@ -499,7 +545,7 @@
           <div class="form-section">
             <h4>G. Disaster &amp; Emergency / MDRRM</h4>
             <div class="field-grid">
-              <div class="field"><label>34. Do you require assistance during disasters or emergencies?</label><select name="disaster_assistance_needed"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
+              <div class="field field-full"><label>34. Do you require assistance during disasters or emergencies? (required)</label><select name="disaster_assistance_needed" required><option value="">Select</option><option>Yes</option><option>No</option></select></div>
               <div class="field"><label>Is there an evacuation center accessible to your community?</label><select name="evacuation_accessible"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
             </div>
             <div id="disaster-assistance-details" style="display:none;margin-top:10px" class="field">
@@ -555,7 +601,22 @@
                 <select name="cooking_fuel"><option value="">Select</option><option>None</option><option>Wood / Firewood</option><option>Charcoal</option><option>Liquefied Petroleum Gas (LPG)</option><option>Kerosene (Gaas)</option><option>Electricity</option><option>Others</option></select>
               </div>
               <div class="field"><label>43. Main Source of Drinking Water</label>
-                <select name="water_source"><option value="">Select</option><option>Lake, River, Rainwater, or Other Natural Sources</option><option>Dug Well</option><option>Unprotected Spring</option><option>Protected Spring</option><option>Peddler / Water Vendor</option><option>Tubed / Piped Shallow Well</option><option>Shared, Tubed / Piped Deep Well</option><option>Own-use, Tubed / Piped Deep Well</option><option>Shared Faucet / Community Water System</option><option>Own-use Faucet / Community Water System</option><option>Bottled Water</option><option>Others</option></select>
+                <select name="water_source">
+                  <option value="">Select</option>
+                  <option>Lake, River, Rainwater, or Other Natural Sources</option>
+                  <option>Dug Well</option>
+                  <option>Unprotected Spring</option>
+                  <option>Protected Spring</option>
+                  <option>Peddler / Water Vendor</option>
+                  <option>Tubed / Piped Shallow Well</option>
+                  <option>Shared, Tubed / Piped Deep Well</option>
+                  <option>Own-use, Tubed / Piped Deep Well</option>
+                  <option>Shared Faucet / Community Water System</option>
+                  <option>Own-use Faucet / Community Water System</option>
+                  <option>Bottled Water</option>
+                  <option>Refilling Station / Mineral Water (Jug/Container, bought)</option>
+                  <option>Others</option>
+                </select>
               </div>
             </div>
           </div>

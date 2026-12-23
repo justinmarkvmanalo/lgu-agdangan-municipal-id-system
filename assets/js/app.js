@@ -1099,10 +1099,18 @@
           <td>${verBadge(r.verification_status)}</td>
         </tr>`).join("")}</tbody></table>` : '<p class="empty-state">No encoded residents linked yet.</p>'}
         <h4 class="detail-section-title">Unencoded Household Members (${others.length})</h4>
-        ${others.length ? `<table class="data-table"><thead><tr><th>Full Name</th><th>Relationship</th><th>Date of Birth</th><th>Age</th><th>Sex</th></tr></thead><tbody>${others.map(m => `<tr>
+        ${others.length ? `<p class="subtle" style="margin:0 0 8px">These members were listed but do not have a full resident record yet. Click <strong>Encode</strong> to open the registration form with their details pre-filled.</p><table class="data-table"><thead><tr><th>Full Name</th><th>Relationship</th><th>Date of Birth</th><th>Age</th><th>Sex</th><th>Action</th></tr></thead><tbody>${others.map((m, idx) => `<tr>
           <td>${escapeHtml(m.full_name)}</td><td>${escapeHtml(m.relation || "-")}</td><td>${escapeHtml(fmtDate(m.date_of_birth))}</td><td>${escapeHtml(m.age ?? "-")}</td><td>${escapeHtml(m.sex || "-")}</td>
-        </tr>`).join("")}</tbody></table>` : `<p class="empty-state">${isSolo ? "Solo resident — no other family members." : "No additional unencoded members."}</p>`}
+          <td><button type="button" class="button button-primary" data-encode-hh-member="${idx}" style="padding:4px 10px;font-size:0.78rem">Encode</button></td>
+        </tr>`).join("")}</tbody></table>` : `<p class="empty-state">${isSolo ? "Solo resident - no other family members." : "No additional unencoded members. All listed members are encoded."}</p>`}
       `;
+      body.querySelectorAll('[data-encode-hh-member]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = others[Number(btn.getAttribute('data-encode-hh-member'))];
+          if (!m) return;
+          openResidentFormForHouseholdMember(hh, m);
+        });
+      });;
     } catch (e) {
       body.innerHTML = `<p class="empty-state">Could not load household: ${escapeHtml(e.message || e)}</p>`;
     }
@@ -1526,6 +1534,8 @@
       householdMemberLookup = [];
       selectedHouseholdExistingCount = null;
       clearPhotoSelection();
+      const hft = document.getElementById("height_ft"); if (hft) hft.value = "";
+      const sameAddr = document.getElementById("same-as-current-address"); if (sameAddr) sameAddr.checked = false;
       latestDupMatches = [];
       showEl("duplicate-warning-box", false);
       showEl("duplicate-confirm-wrap", false);
@@ -2018,6 +2028,9 @@
         setVal("residency_classification", m >= 6 ? "Resident (Living in the barangay for 6 months or more)" : (m >= 1 ? "Migrant / Temporary Resident (Living in the barangay for 1 month up to 6 months)" : "Transient (Staying in the barangay for less than 1 month)"));
       }
 
+      // 17b) Same-as-current address sync
+      syncPermanentAddress();
+
       // 17) Other inputs
       const relOther = document.getElementById("religion-other");
       if (relOther) { relOther.style.display = get("religion") === "Other" ? "" : "none"; if (get("religion") !== "Other") relOther.value = ""; }
@@ -2034,8 +2047,51 @@
 
     function composeAddress() {
       const parts = [get("street"), get("barangay"), get("municipality") || "Agdangan", get("province") || "Quezon"].map(v => (v || "").trim()).filter(Boolean);
-      if (parts.length) setVal("current_address", parts.join(", "));
+      if (parts.length) {
+        const addr = parts.join(", ");
+        setVal("current_address", addr);
+        const same = document.getElementById("same-as-current-address");
+        if (same?.checked) setVal("permanent_address", addr);
+      }
     }
+    function syncPermanentAddress() {
+      const same = document.getElementById("same-as-current-address");
+      const perm = q("permanent_address");
+      if (!same || !perm) return;
+      if (same.checked) {
+        perm.value = get("current_address") || "";
+        perm.readOnly = true;
+        perm.placeholder = "Same as current address";
+      } else {
+        perm.readOnly = false;
+        perm.placeholder = "House No./Street, Barangay, Municipality, Province";
+        if (perm.value === get("current_address")) perm.value = "";
+      }
+    }
+    document.getElementById("same-as-current-address")?.addEventListener("change", () => { syncPermanentAddress(); });
+    document.getElementById("height_ft")?.addEventListener("input", (e) => {
+      const ft = parseFloat(e.target.value);
+      if (!isNaN(ft) && ft > 0) {
+        const cm = (ft * 30.48);
+        setVal("height_cm", cm.toFixed(1));
+        applyRules();
+      }
+    });
+    // Generic "None" checkbox behavior
+    form.addEventListener("change", (e) => {
+      const el = e.target;
+      if (el && el.type === "checkbox" && el.name) {
+        const group = Array.from(form.querySelectorAll(`input[type="checkbox"][name="${CSS.escape(el.name)}"]`));
+        const none = group.find(x => (x.value || "").trim().toLowerCase() === "none");
+        if (none) {
+          if (el === none && none.checked) {
+            group.forEach(x => { if (x !== none) x.checked = false; });
+          } else if (el !== none && el.checked) {
+            none.checked = false;
+          }
+        }
+      }
+    });
 
     form.addEventListener("hh-sync", () => {
       const rows = document.querySelectorAll("[data-household-row]").length;
@@ -2345,7 +2401,14 @@
       gov_id_number: (get("gov_id_type") && get("gov_id_type") !== "None") ? get("gov_id_number") : "",
       registration_status: get("registration_status") || "Pending Verification",
       registration_date: get("registration_date") || null,
-      remarks: get("remarks")
+      remarks: (() => {
+        const base = get("remarks");
+        const kc = get("kitchen_count");
+        const tag = kc ? `[Kitchen/Lutuan count: ${kc}]` : "";
+        if (!tag) return base;
+        if (base.includes("[Kitchen/Lutuan count:")) return base.replace(/\[Kitchen\/Lutuan count:[^\]]*\]/, tag);
+        return (tag + (base ? " " + base : "")).trim();
+      })()
     };
   }
 
@@ -2357,6 +2420,72 @@
       age: row.querySelector('[name="hh_age"]')?.value ? Number(row.querySelector('[name="hh_age"]').value) : null,
       sex: row.querySelector('[name="hh_sex"]')?.value || ""
     })).filter(m => m.full_name);
+  }
+
+  function splitFullName(fullName) {
+    const parts = String(fullName || "").trim().split(/s+/).filter(Boolean);
+    if (!parts.length) return { first_name: "", middle_name: "", last_name: "", suffix: "" };
+    const suffixes = new Set(["Jr.", "Sr.", "II", "III", "IV", "Jr", "Sr"]);
+    let suffix = "";
+    if (parts.length > 1 && suffixes.has(parts[parts.length - 1])) suffix = parts.pop();
+    if (parts.length === 1) return { first_name: parts[0], middle_name: "", last_name: "", suffix };
+    if (parts.length === 2) return { first_name: parts[0], middle_name: "", last_name: parts[1], suffix };
+    return { first_name: parts[0], middle_name: parts.slice(1, -1).join(" "), last_name: parts[parts.length - 1], suffix };
+  }
+
+  async function openResidentFormForHouseholdMember(household, member) {
+    const form = document.getElementById("resident-form");
+    if (!form) return;
+    if (typeof form._resetWizard !== "function") bindResidentForm();
+    document.getElementById("household-modal")?.classList.add("hidden");
+    form.reset();
+    if (typeof form._clearPhoto === "function") form._clearPhoto();
+    latestDupMatches = [];
+    showEl("duplicate-warning-box", false);
+    showEl("duplicate-confirm-wrap", false);
+    const idEl = document.getElementById("resident_id"); if (idEl) idEl.value = "";
+    const hhWrap = document.getElementById("household-members"); if (hhWrap) hhWrap.innerHTML = "";
+    const pwdWrap = document.getElementById("pwd-members-list");
+    if (pwdWrap) {
+      const rows = pwdWrap.querySelectorAll("[data-pwd-row]");
+      rows.forEach((r, i) => { if (i > 0) r.remove(); else r.querySelectorAll("input,select").forEach(x => x.value = ""); });
+    }
+    const setVal = (name, v) => { const el = form.elements.namedItem(name); if (el) el.value = v; };
+    setVal("household_mode", "existing");
+    setVal("household_id", household?.id || "");
+    setVal("household_code", household?.household_code || "");
+    const solo = document.getElementById("is-solo-household"); if (solo) solo.checked = false;
+    const head = document.getElementById("is-household-head"); if (head) head.checked = false;
+    setVal("household_no", String(Math.max(2, Number(household?.total_member_count || 2))));
+    showEl("household-existing-wrap", true);
+    showEl("household-quick-add", true);
+
+    const name = splitFullName(member?.full_name || "");
+    setVal("first_name", name.first_name);
+    setVal("middle_name", name.middle_name);
+    setVal("last_name", name.last_name);
+    if (name.suffix) setVal("suffix", name.suffix);
+    setVal("date_of_birth", member?.date_of_birth || "");
+    setVal("sex", member?.sex || "");
+    if (member?.date_of_birth) setVal("age", ageFromDob(member.date_of_birth));
+    else if (member?.age !== null && member?.age !== undefined) setVal("age", member.age);
+    setVal("relationship_to_head", member?.relation || "");
+
+    if (household?.address) setVal("current_address", household.address);
+    if (household?.barangay) setVal("barangay", household.barangay);
+
+    selectedHouseholdExistingCount = Number(household?.total_member_count || 1);
+    try { selectedHouseholdExistingCount = await loadHouseholdMemberLookup(household?.id); } catch (e) { console.warn(e); }
+    const nameKey = householdNameKey([name.first_name, name.middle_name, name.last_name, name.suffix].join(" "));
+    const replacesListedMember = !!nameKey && householdMemberLookup.some(m => !m.is_encoded && householdNamesMatch(m.full_name, nameKey));
+    setVal("household_no", String(selectedHouseholdExistingCount + (replacesListedMember ? 0 : 1)));
+
+    showStatus("resident-form-status", "Encoding household member: " + (member?.full_name || "Unnamed") + ". Basic details were pre-filled. Complete the remaining fields then save.", "info");
+    if (typeof form._syncHouseholdRows === "function") form._syncHouseholdRows();
+    if (typeof form._applyRules === "function") form._applyRules();
+    if (typeof form._resetWizard === "function") form._resetWizard();
+    document.getElementById("resident-modal")?.classList.remove("hidden");
+    document.body.classList.add("modal-open");
   }
 
   // =========================
@@ -2415,6 +2544,11 @@
       ].forEach(k => set(k, rec[k]));
 
       set("resident_email", rec.email);
+      // Restore kitchen/lutuan count from remarks tag
+      const kcMatch = String(rec.remarks || "").match(/\[Kitchen\/Lutuan count:\s*([^\]]+)\]/i);
+      set("kitchen_count", kcMatch ? kcMatch[1].trim() : "");
+      if (kcMatch) set("remarks", String(rec.remarks || "").replace(/\s*\[Kitchen\/Lutuan count:[^\]]*\]\s*/g, " ").trim());
+
       // Normalize legacy mojibake monthly_income strings if any exist in DB
       if (rec.monthly_income) {
         const cleanIncome = String(rec.monthly_income)
@@ -2536,6 +2670,21 @@
       setChecks("financial_support_source", rec.financial_support_source);
       setChecks("disaster_assistance", rec.disaster_assistance);
       setChecks("special_evacuation", rec.special_evacuation);
+
+      // Restore same-as-current address checkbox
+      const sameAddr = document.getElementById("same-as-current-address");
+      if (sameAddr) {
+        const cur = (rec.current_address || "").trim();
+        const perm = (rec.permanent_address || "").trim();
+        sameAddr.checked = !!cur && cur === perm;
+      }
+      syncPermanentAddress();
+
+      const hft = document.getElementById("height_ft");
+      if (hft) {
+        const cm = parseFloat(rec.height_cm);
+        hft.value = (!isNaN(cm) && cm > 0) ? (cm / 30.48).toFixed(2) : "";
+      }
 
       // Restore 21-A declarations (properly splits "Source - Detail"!)
       try {
